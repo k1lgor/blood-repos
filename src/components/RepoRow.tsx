@@ -1,79 +1,96 @@
+import { Boxes, ChevronDown, GitFork, Package, Star, Tag } from "lucide-react";
 import type { Repo } from "../lib/types";
-import { fmtCompact, fmtDate, fmtSize, isFresh, langColor, relTime } from "../lib/format";
+import { fmtCompact, fmtDate, fmtFull, fmtSize, langColor, relTime } from "../lib/format";
 
 interface Props {
   repo: Repo;
-  rank: number;
   onTopic: (topic: string) => void;
 }
 
-export default function RepoRow({ repo: r, rank, onTopic }: Props) {
-  const members = r.workspaceMembers.slice(0, 6);
-  const extraMembers = r.workspaceMembers.length - members.length;
+export default function RepoRow({ repo: r, onTopic }: Props) {
   return (
     <li className="row">
-      <div className="rank">{rank}</div>
-      <div className="row-body">
-        <span className="repo-name">
-          <span className="owner">{r.owner} /</span>{" "}
-          <a href={r.htmlUrl} target="_blank" rel="noopener" aria-label={`${r.owner}/${r.name} on GitHub`}>{r.name}</a>
+      <div className="avatar" aria-hidden="true">
+        {r.owner[0]}
+        <img
+          loading="lazy"
+          src={`https://avatars.githubusercontent.com/${r.owner}?s=80`}
+          alt=""
+          width="38"
+          height="38"
+          onError={(e) => {
+            e.currentTarget.hidden = true;
+          }}
+        />
+      </div>
+      <div className="repo-title">
+        <a href={r.htmlUrl} target="_blank" rel="noopener" aria-label={`${r.fullName} on GitHub`}>
+          <span>{r.owner} / </span>
+          {r.name}
+        </a>
+        {r.fork && <small>Fork</small>}
+        {r.archived && <small>Archived</small>}
+      </div>
+      <div className="numbers">
+        <span title={`${fmtFull(r.stars)} stars`}>
+          <Star /> {fmtCompact(r.stars)}
         </span>
-        <span className="badges">
-          {r.hasWorkspaceBlood && <span className="badge ws">workspace.blood ✓</span>}
-          {r.hasPackageBlood && <span className="badge pkg">package.blood ✓</span>}
-          {r.inTopicBlood && <span className="badge topic">topic:blood</span>}
-          {r.fork && <span className="badge flag">fork</span>}
-          {r.archived && <span className="badge flag">archived</span>}
+        <span title={`${fmtFull(r.forks)} forks`}>
+          <GitFork /> {fmtCompact(r.forks)}
         </span>
-        {r.description && <p className="desc">{r.description}</p>}
-        <div className="meta">
-          <span className="stars">★ {fmtCompact(r.stars)}</span>
-          <span>⑂ {fmtCompact(r.forks)}</span>
-          <span>◉ {fmtCompact(r.watchers)}</span>
-          <span>issues {fmtCompact(r.openIssues)}</span>
-          {r.language && (
-            <span className="lang">
-              <span className="dot" style={{ background: langColor(r.language) }} />
-              {r.language}
-            </span>
-          )}
-          <span className={isFresh(r.pushedAt) ? "fresh" : ""}>
-            pushed {relTime(r.pushedAt)}
+      </div>
+      {r.description && <p>{r.description}</p>}
+      <div className="meta">
+        {r.language && (
+          <span>
+            <span className="dot" style={{ background: langColor(r.language) }} />
+            {r.language}
           </span>
-          <span className="hide-mobile">created {fmtDate(r.createdAt)}</span>
-          <span className="hide-narrow">{fmtSize(r.sizeKb)}</span>
-          {r.license && <span className="hide-narrow">{r.license}</span>}
-        </div>
-        {(r.hasPackageBlood || r.hasWorkspaceBlood || members.length > 0) && (
-          <div className="manifest-line">
-            {r.hasPackageBlood && (
-              <a href={`${r.htmlUrl}/blob/HEAD/package.blood`} target="_blank" rel="noopener" aria-label={`package.blood manifest of ${r.owner}/${r.name}`}>
-                package.blood ↗
-              </a>
-            )}
-            {r.hasWorkspaceBlood && (
-              <a href={`${r.htmlUrl}/blob/HEAD/workspace.blood`} target="_blank" rel="noopener" aria-label={`workspace.blood manifest of ${r.owner}/${r.name}`}>
-                workspace.blood ↗
-              </a>
-            )}
-            {members.length > 0 && (
-              <span>
-                workspace members: {members.join(", ")}
-                {extraMembers > 0 ? ` +${extraMembers} more` : ""}
-              </span>
-            )}
-          </div>
         )}
-        {r.topics.length > 0 && (
-          <div className="topics">
-            {r.topics.slice(0, 6).map((t) => (
-              <button type="button" key={t} className="topic-chip" onClick={() => onTopic(t)}>
-                {t}
-              </button>
-            ))}
-          </div>
+        <time dateTime={r.pushedAt} title={fmtDate(r.pushedAt)}>
+          Pushed {relTime(r.pushedAt)}
+        </time>
+        {r.inTopicBlood && (
+          <button type="button" onClick={() => onTopic("blood")}>
+            <Tag />
+            blood
+          </button>
+        )}
+        {r.hasPackageBlood && (
+          <a href={`${r.htmlUrl}/blob/HEAD/package.blood`} target="_blank" rel="noopener">
+            <Package />
+            package.blood
+          </a>
+        )}
+        {r.hasWorkspaceBlood && (
+          <a href={`${r.htmlUrl}/blob/HEAD/workspace.blood`} target="_blank" rel="noopener">
+            <Boxes />
+            workspace.blood
+          </a>
         )}
       </div>
+      <details>
+        <summary aria-label={`Details for ${r.fullName}`} title="Repository details">
+          <ChevronDown size={18} />
+        </summary>
+        <div className="details">
+          <span>{fmtFull(r.watchers)} watchers</span>
+          <span>{fmtFull(r.openIssues)} open issues</span>
+          <span>Created {fmtDate(r.createdAt)}</span>
+          <span>{fmtSize(r.sizeKb)}</span>
+          {r.license && <span>{r.license}</span>}
+          {r.workspaceMembers.length > 0 && <p>Workspace members · {r.workspaceMembers.join(", ")}</p>}
+          {r.topics.length > 0 && (
+            <div className="topics">
+              {r.topics.map((t) => (
+                <button type="button" key={t} onClick={() => onTopic(t)}>
+                  {t}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </details>
     </li>
   );
 }

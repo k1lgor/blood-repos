@@ -32,8 +32,8 @@ Blood packages and workspaces from tag noise.
   workspace.blood / topic + manifest), full-text search over name, description, topics and
   workspace members, language filter with counts, minimum-stars presets, hide
   forks/archived toggles.
-- **Bloody theme** — blood-drip header, Nosifer/Cinzel/Spectral/IBM Plex Mono type,
-  light bone theme with a dark maroon variant via `prefers-color-scheme`.
+- **Responsive dashboard** — a filter sidebar on desktop, collapsible filters on phones,
+  expandable repository details and a dark theme via `prefers-color-scheme`.
 - **Server-side data pipeline** — a Vercel serverless function gathers and caches the
   snapshot (6-hour CDN cache + daily cron refresh), so visitors never burn GitHub API
   rate limits. The raw snapshot is public JSON at
@@ -53,8 +53,8 @@ public/                 og.png, favicon/icons, robots.txt, sitemap.xml, web mani
 src/
   main.tsx              React root
   App.tsx               State, data loading, page composition
-  theme.css             Bloody theme (light bone default, dark via prefers-color-scheme)
-  components/           Header, BloodDrips, StatStrip, LanguagePills,
+  theme.css             Dashboard layout and light/dark themes
+  components/           Header, StatStrip, LanguagePills,
                         Controls, RepoRow, Footer
   lib/
     types.ts            Repo / Totals / Snapshot (shared with the API)

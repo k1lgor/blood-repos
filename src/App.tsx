@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import BloodDrips from "./components/BloodDrips";
 import Header from "./components/Header";
-import StatStrip from "./components/StatStrip";
-import LanguagePills from "./components/LanguagePills";
 import Controls from "./components/Controls";
 import RepoRow from "./components/RepoRow";
 import Footer from "./components/Footer";
 import type { Snapshot } from "./lib/types";
 import {
-  filterAndSort, filterCounts, languageCounts, SORTS,
-  type SortKey, type ViewOptions,
+  filterAndSort,
+  filterCounts,
+  filterRepos,
+  languageCounts,
+  SORTS,
+  type SortKey,
+  type ViewOptions,
 } from "./lib/filtering";
 import { fmtFull } from "./lib/format";
 
@@ -67,25 +69,28 @@ export default function App() {
 
   const repos = snapshot?.repos ?? [];
   const view = useMemo(() => filterAndSort(repos, options), [repos, options]);
-  const counts = useMemo(() => filterCounts(repos), [repos]);
-  const languages = useMemo(() => languageCounts(repos), [repos]);
-  const starsInView = useMemo(() => view.reduce((sum, r) => sum + r.stars, 0), [view]);
+  // Each count previews the results of selecting that filter.
+  const counts = useMemo(
+    () => filterCounts(filterRepos(repos, { ...options, filter: "all" })),
+    [repos, options],
+  );
+  const languages = useMemo(
+    () => languageCounts(filterRepos(repos, { ...options, lang: "" })),
+    [repos, options],
+  );
 
   const patch = useCallback((p: Partial<ViewOptions>) => {
     setOptions((prev) => ({ ...prev, ...p }));
     setVisible(PAGE_SIZE);
   }, []);
 
-  const setSort = useCallback(
-    (key: SortKey) => {
-      setOptions((prev) => {
-        const def = SORTS.find((s) => s.key === key);
-        return { ...prev, sortKey: key, dir: def?.text ? "asc" : "desc" };
-      });
-      setVisible(PAGE_SIZE);
-    },
-    [],
-  );
+  const setSort = useCallback((key: SortKey) => {
+    setOptions((prev) => {
+      const def = SORTS.find((s) => s.key === key);
+      return { ...prev, sortKey: key, dir: def?.text ? "asc" : "desc" };
+    });
+    setVisible(PAGE_SIZE);
+  }, []);
 
   const clearFilters = useCallback(() => {
     setOptions((prev) => ({
@@ -96,79 +101,90 @@ export default function App() {
     setVisible(PAGE_SIZE);
   }, []);
 
-  const sortLabel = SORTS.find((s) => s.key === options.sortKey)?.label ?? options.sortKey;
+  const search = useRef<HTMLInputElement>(null);
+
+  function selectTopic(topic: string) {
+    patch({ search: topic });
+    search.current?.focus();
+  }
+
   return (
-    <div className="page">
-      <BloodDrips />
-      <main className="main-wrap">
-      <Header asOf={snapshot?.asOf ?? null} loading={loading} onRefresh={() => void load(true)} />
-      <StatStrip repos={repos} totals={snapshot?.totals ?? {}} starsInView={starsInView} />
-      <LanguagePills
-        languages={languages}
-        active={options.lang}
-        onSelect={(lang) => patch({ lang })}
+    <>
+      <Header
+        asOf={snapshot?.asOf ?? null}
+        loading={loading}
+        onRefresh={() => void load(true)}
+        repos={view}
+        total={repos.length}
       />
-      <Controls
-        options={options}
-        counts={counts}
-        languages={languages}
-        onChange={patch}
-        onSort={setSort}
-      />
-      <p className="status-line">
-        Showing {fmtFull(Math.min(visible, view.length))} of {fmtFull(view.length)} matching
-        {" · "}sorted by {sortLabel} ({options.dir === "asc" ? "low → high" : "high → low"})
-      </p>
-      {banner && (
-        <div className="banner" role="alert">
-          {banner}
-        </div>
-      )}
-      {!snapshot && !loading ? (
-          <div className="empty">
-            <h2>No repos loaded</h2>
-            <p>The API couldn't be reached. Wait a minute and hit Refresh.</p>
-          </div>
-        ) : !snapshot ? (
-          <div className="empty">
-            <h2>Gathering…</h2>
-            <p>Searching GitHub and verifying root manifests. First load can take a bit.</p>
-          </div>
-        ) : view.length === 0 ? (
-          <div className="empty">
-            <h2>Nothing matches</h2>
-            <p>No stored repo fits the current filter, search and toggles.</p>
-            <button type="button" onClick={clearFilters}>
-              Clear filters
-            </button>
-          </div>
-        ) : (
-          <ol className="rows">
-          {view
-            .slice(0, visible)
-            .map((repo, i) => (
-              <RepoRow
-                key={repo.id}
-                repo={repo}
-                rank={i + 1}
-                onTopic={(topic) => patch({ search: topic })}
-              />
-            ))}
-          </ol>
-        )}
-      {view.length > visible && (
-        <div className="more-wrap">
-          <button
-            type="button"
-            className="more-btn"
-            onClick={() => setVisible((v) => v + PAGE_SIZE)}
-          >
-            Show {PAGE_SIZE} more ({fmtFull(view.length - visible)} remaining)
-          </button>
-        </div>
-      )}
-      <Footer totals={snapshot?.totals ?? {}} />
+      <main className="wrap dashboard">
+        <Controls
+          search={search}
+          options={options}
+          counts={counts}
+          languages={languages}
+          onChange={patch}
+          onSort={setSort}
+          onClear={clearFilters}
+          matches={view.length}
+        />
+        <section className="results" aria-label="Repository results" aria-busy={loading}>
+          {banner && (
+            <div className="banner" role="alert">
+              {banner}
+            </div>
+          )}
+          {!snapshot && !loading ? (
+            <div className="empty">
+              <h2>No repos loaded</h2>
+              <p>The API couldn't be reached. Wait a minute and hit Refresh.</p>
+            </div>
+          ) : !snapshot ? (
+            <div className="empty">
+              <h2>Gathering…</h2>
+              <p>Searching GitHub and verifying root manifests. First load can take a bit.</p>
+            </div>
+          ) : view.length === 0 ? (
+            <div className="empty">
+              <h2>Nothing matches</h2>
+              <p>No stored repo fits the current filter, search and toggles.</p>
+              <button type="button" onClick={clearFilters}>
+                Clear filters
+              </button>
+            </div>
+          ) : (
+            <ol className="rows">
+              {view.slice(0, visible).map((repo) => (
+                <RepoRow key={repo.id} repo={repo} onTopic={selectTopic} />
+              ))}
+            </ol>
+          )}
+          {view.length > visible && (
+            <div className="more-wrap">
+              <button
+                type="button"
+                className="more-btn"
+                onClick={() => setVisible((v) => v + PAGE_SIZE)}
+              >
+                Show {Math.min(PAGE_SIZE, view.length - visible)} more ({fmtFull(view.length - visible)}{" "}
+                remaining)
+              </button>
+            </div>
+          )}
+        </section>
       </main>
-    </div>
+      <details className="wrap sources">
+        <summary>How repositories are indexed</summary>
+        {snapshot && (
+          <p>
+            {fmtFull(repos.length)} repositories indexed.{" "}
+            <a href="https://github.com/topics/blood" target="_blank" rel="noopener">
+              View the Blood topic on GitHub
+            </a>
+          </p>
+        )}
+        <Footer totals={snapshot?.totals ?? {}} />
+      </details>
+    </>
   );
 }
