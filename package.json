@@ -23,7 +23,7 @@
     "typescript": "^5.8.3",
     "vite": "^6.3.5"
   },
-  "homepage": "https://blood-repos.vercel.app/",
+  "homepage": "https://bloodrepos.dev/",
   "repository": {
     "type": "git",
     "url": "https://github.com/k1lgor/blood-repos.git"

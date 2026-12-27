@@ -1,10 +1,10 @@
 # Blood Repos 🩸 — Blood Language GitHub Dashboard & Package Index
 
-[![Live on Vercel](https://img.shields.io/badge/live-blood--repos.vercel.app-8f0f1d)](https://blood-repos.vercel.app/)
+[![Live on Vercel](https://img.shields.io/badge/live-blood--repos.vercel.app-8f0f1d)](https://bloodrepos.dev/)
 [![GitHub stars](https://img.shields.io/github/stars/k1lgor/blood-repos?style=flat&color=b3122a)](https://github.com/k1lgor/blood-repos/stargazers)
-[![Built with Vite + React + TypeScript](https://img.shields.io/badge/Vite%20%2B%20React%20%2B%20TypeScript-0c0406)](https://blood-repos.vercel.app/)
+[![Built with Vite + React + TypeScript](https://img.shields.io/badge/Vite%20%2B%20React%20%2B%20TypeScript-0c0406)](https://bloodrepos.dev/)
 
-**Live dashboard: [blood-repos.vercel.app](https://blood-repos.vercel.app/)**
+**Live dashboard: [bloodrepos.dev](https://bloodrepos.dev/)**
 
 **Blood Repos** is a bloody-themed dashboard and index of the
 [Blood programming language](https://github.com/topics/blood) ecosystem on GitHub.
@@ -37,7 +37,7 @@ Blood packages and workspaces from tag noise.
 - **Server-side data pipeline** — a Vercel serverless function gathers and caches the
   snapshot (6-hour CDN cache + daily cron refresh), so visitors never burn GitHub API
   rate limits. The raw snapshot is public JSON at
-  [`/api/repos`](https://blood-repos.vercel.app/api/repos).
+  [`/api/repos`](https://bloodrepos.dev/api/repos).
 
 ## Tech stack
 
