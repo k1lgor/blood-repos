@@ -2,6 +2,8 @@
 
 A bloody-themed dashboard of the [Blood](https://github.com/topics/blood) ecosystem on GitHub.
 
+**Live:** https://k1lgor.github.io/blood-repos/ (deployed by GitHub Actions on every push to `main`)
+
 The `blood` topic is noisy — plenty of repos carry the tag without being Blood projects at all.
 This dashboard cross-checks the tag against reality: a repo only earns its badge if it actually
 ships a Blood manifest in its root.
