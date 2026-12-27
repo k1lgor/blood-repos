@@ -72,14 +72,18 @@ vercel.json             Vite framework, function duration, daily cron refresh
 1. `GET /api/repos` gathers candidates server-side from 10 GitHub searches:
    `topic:blood` (stars/forks/updated/newest-180d), `"package.blood" in:readme` and
    `"workspace.blood" in:readme` (stars/updated), `topic:blood-lang`, `topic:blood-language`.
-2. Candidates are deduplicated by repo id, then verified: **root-only** checks for
+2. The index also includes two curated projects that GitHub search can miss,
+   [blood-anything](https://github.com/cmdr-chara/blood-anything) (Rust-to-Blood tooling)
+   and [blood-glass](https://github.com/cmdr-chara/blood-glass) (Liquid Glass in Blood).
+   Missing entries are fetched directly from GitHub.
+3. Candidates are deduplicated by repo id, then verified: **root-only** checks for
    `package.blood` (HEAD) and `workspace.blood` (GET + workspace-member parsing) via
    `raw.githubusercontent.com`. Subdirectories are deliberately not checked.
-3. Only repos with the `blood` topic or a verified root manifest are kept.
-4. The snapshot is cached in memory per warm instance (6h TTL) and at the CDN via
+4. Repos qualify through the `blood` topic, a verified root manifest or the curated list.
+5. The snapshot is cached in memory per warm instance (6h TTL) and at the CDN via
    `Cache-Control: s-maxage=21600, stale-while-revalidate=86400`. A daily Vercel cron
    hits `/api/repos?refresh=1`. Forced refreshes are rate-guarded to once per 5 minutes.
-5. The frontend only fetches `/api/repos` — visitors never burn GitHub rate limits.
+6. The frontend only fetches `/api/repos` — visitors never burn GitHub rate limits.
 
 Partial search failures are tolerated (warnings are returned in the snapshot);
 inconclusive manifest checks keep their previous verdict.

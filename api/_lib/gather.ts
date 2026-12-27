@@ -4,8 +4,10 @@ import type { Repo, Snapshot, Totals } from "../../src/lib/types.js";
  * Server-side gather: same discovery as the Muse Space / single-file version.
  * 10 GitHub searches, dedupe by id, root-only manifest verification
  * (package.blood / workspace.blood in repo root — subdirectories are
- * deliberately NOT checked), keep topic-or-verified only.
+ * deliberately NOT checked). Also include curated Blood projects.
  */
+
+const curatedRepos = ["cmdr-chara/blood-anything", "cmdr-chara/blood-glass"];
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -184,6 +186,32 @@ async function verifyAll(repos: Repo[], prevById: Map<number, Repo>): Promise<vo
   await Promise.all(Array.from({ length: Math.min(32, repos.length) }, worker));
 }
 
+async function addCuratedRepos(byId: Map<number, Repo>, warnings: string[]) {
+  const byName = new Map([...byId.values()].map((repo) => [repo.fullName, repo]));
+  for (const fullName of curatedRepos) {
+    const existing = byName.get(fullName);
+    if (existing) {
+      existing.sources.push("curated");
+      continue;
+    }
+    try {
+      const res = await fetch(`https://api.github.com/repos/${fullName}`, {
+        headers: authHeaders(),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) {
+        warnings.push(`GitHub lookup failed (${res.status}) for ${fullName}.`);
+        continue;
+      }
+      const item: any = await res.json();
+      if (item.visibility !== "public" || item.full_name !== fullName) continue;
+      byId.set(item.id, normalize(item, "curated"));
+    } catch {
+      warnings.push(`Could not load ${fullName} from GitHub.`);
+    }
+  }
+}
+
 export async function gather(prevRepos: Repo[] = []): Promise<Snapshot> {
   const paceMs = process.env.GITHUB_TOKEN ? 250 : 1200;
   const queries = searchQueries();
@@ -204,6 +232,7 @@ export async function gather(prevRepos: Repo[] = []): Promise<Snapshot> {
       totals[queries[i].totalKey!] = r.total;
     }
     for (const item of r.items) {
+      if (item.private) continue;
       const existing = byId.get(item.id);
       if (existing) {
         if (!existing.sources.includes(queries[i].source)) {
@@ -220,12 +249,13 @@ export async function gather(prevRepos: Repo[] = []): Promise<Snapshot> {
     throw new Error(warnings[0] ?? "All GitHub searches failed.");
   }
 
+  await addCuratedRepos(byId, warnings);
   const candidates = [...byId.values()];
   const prevById = new Map(prevRepos.map((r) => [r.id, r]));
   await verifyAll(candidates, prevById);
 
   const repos = candidates.filter(
-    (r) => r.inTopicBlood || r.hasPackageBlood || r.hasWorkspaceBlood,
+    (r) => r.inTopicBlood || r.hasPackageBlood || r.hasWorkspaceBlood || r.sources.includes("curated"),
   );
   return {
     repos,

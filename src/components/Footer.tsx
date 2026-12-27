@@ -19,8 +19,8 @@ export default function Footer({ totals }: { totals: Totals }) {
         <strong>Root-only rule.</strong> A manifest badge is earned only by{" "}
         <code>package.blood</code> and/or <code>workspace.blood</code> verified in the repo
         root. Subdirectories are deliberately not checked; workspace members are listed for
-        display and search only. Repos are kept only if they carry the <code>blood</code> topic
-        or a verified root manifest.
+        display and search only. Repos qualify through the <code>blood</code> topic, a verified
+        root manifest or the curated list.
       </p>
       <p>
         <strong>Cache &amp; rate limits.</strong> Data is gathered by the{" "}
