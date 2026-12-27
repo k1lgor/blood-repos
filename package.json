@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Blood Repos \u2014 Blood language GitHub dashboard & index: topic:blood repos cross-checked for verified root package.blood and workspace.blood manifests, with rich sorting and filters.",
+  "description": "Blood Repos — Blood language GitHub dashboard & index: topic:blood repos cross-checked for verified root package.blood and workspace.blood manifests, with rich sorting and filters.",
   "scripts": {
     "dev": "tsx server/dev.ts",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
@@ -11,6 +11,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.api.json --noEmit"
   },
   "dependencies": {
+    "@vercel/analytics": "^2.0.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
