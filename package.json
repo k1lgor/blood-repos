@@ -1,0 +1,26 @@
+{
+  "name": "blood-repos",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Bloody-themed dashboard of the Blood ecosystem on GitHub: topic:blood repos cross-checked against root package.blood / workspace.blood, with rich sorting and filters.",
+  "scripts": {
+    "dev": "tsx server/dev.ts",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "preview": "vite preview --port 5173",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.api.json --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.4.1",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}

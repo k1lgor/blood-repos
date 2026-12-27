@@ -1,15 +1,8 @@
-# OS / editor noise
-.DS_Store
-Thumbs.db
-.idea/
-.vscode/
-*.swp
-*~
-
-# Local env / logs (dashboard itself needs neither)
+node_modules/
+dist/
+.vercel/
 .env
 .env.*
-*.log
-
-# Dependencies, if any ever show up (currently none — no build step)
-node_modules/
+!.env.example
+*.local
+.DS_Store
