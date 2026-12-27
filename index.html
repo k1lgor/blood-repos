@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BLOOD — GitHub Repos Dashboard</title>
+<meta name="description" content="A bloody-themed dashboard of the Blood ecosystem on GitHub: topic:blood repos plus repos with a root package.blood or workspace.blood.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nosifer&family=Cinzel:wght@600;700&family=Spectral:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#12040a;
+    --bg2:#1d060d;
+    --panel:#220811;
+    --panel2:#2b0a15;
+    --ink:#f3e2d8;
+    --muted:#c9a294;
+    --faint:#9a7163;
+    --blood:#c1121f;
+    --blood-bright:#e5383b;
+    --blood-deep:#780000;
+    --blood-dark:#4a0208;
+    --line:#57101d;
+    --line-soft:#3d0b16;
+    --gold:#d9a05b;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    color:var(--ink);
+    font-family:"Spectral",Georgia,serif;
+    background:
+      radial-gradient(1100px 520px at 85% -10%, rgba(193,18,31,.28), transparent 60%),
+      radial-gradient(900px 600px at -10% 0%, rgba(120,0,0,.35), transparent 55%),
+      radial-gradient(700px 500px at 50% 115%, rgba(120,0,0,.22), transparent 60%),
+      linear-gradient(180deg,var(--bg2),var(--bg) 340px);
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+  ::selection{background:var(--blood);color:#fff}
+  a{color:var(--blood-bright)}
+  a:hover{color:#ff6b6e}
+
+  /* ---------- header ---------- */
+  header{
+    position:relative;
+    padding:64px 20px 30px;
+    text-align:center;
+    border-bottom:1px solid var(--line);
+    background:
+      radial-gradient(620px 260px at 50% 0%, rgba(193,18,31,.20), transparent 70%),
+      linear-gradient(180deg, rgba(74,2,8,.55), rgba(18,4,10,0));
+    overflow:hidden;
+  }
+  .drips{
+    position:absolute;inset:0 0 auto 0;height:150px;width:100%;
+    pointer-events:none;
+  }
+  .splat{
+    position:absolute;pointer-events:none;opacity:.85;
+  }
+  .splat.left{left:-26px;top:34px;width:190px;transform:rotate(-14deg)}
+  .splat.right{right:-34px;top:58px;width:230px;transform:rotate(160deg)}
+  @media (max-width:640px){
+    .splat.left{width:110px;left:-40px}
+    .splat.right{width:130px;right:-52px}
+  }
+  .kicker{
+    font-family:"Cinzel",serif;font-weight:700;letter-spacing:.42em;
+    text-transform:uppercase;font-size:.72rem;color:var(--gold);
+    margin:0 0 6px;text-indent:.42em;
+  }
+  h1{
+    font-family:"Nosifer",cursive;font-weight:400;
+    font-size:clamp(3.2rem,11vw,6.4rem);
+    line-height:1.05;margin:0;
+    color:var(--blood-bright);
+    text-shadow:0 0 26px rgba(229,56,59,.45),0 3px 0 var(--blood-dark),0 10px 34px rgba(0,0,0,.8);
+  }
+  .subtitle{
+    font-family:"Cinzel",serif;font-weight:600;letter-spacing:.3em;text-indent:.3em;
+    text-transform:uppercase;font-size:clamp(.72rem,2.4vw,.95rem);
+    color:var(--muted);margin:10px 0 0;
+  }
+  .tagline{
+    max-width:680px;margin:16px auto 0;color:var(--muted);
+    font-size:1.02rem;line-height:1.55;
+  }
+  .tagline code{
+    font-family:"IBM Plex Mono",monospace;font-size:.86em;color:#ffb3ab;
+    background:rgba(193,18,31,.14);border:1px solid var(--line-soft);
+    padding:.08em .38em;border-radius:6px;white-space:nowrap;
+  }
+
+  main{max-width:1180px;margin:0 auto;padding:26px 16px 60px}
+
+  /* ---------- stats ---------- */
+  .stats{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:12px;margin-bottom:18px;
+  }
+  .stat{
+    background:linear-gradient(160deg,var(--panel2),var(--panel));
+    border:1px solid var(--line-soft);border-top:3px solid var(--blood-deep);
+    border-radius:var(--radius);padding:14px 16px 12px;
+    box-shadow:0 10px 26px rgba(0,0,0,.45);
+  }
+  .stat .num{
+    font-family:"Cinzel",serif;font-weight:700;font-size:1.9rem;line-height:1;
+    color:var(--blood-bright);text-shadow:0 0 16px rgba(229,56,59,.35);
+  }
+  .stat .label{
+    margin-top:6px;font-size:.82rem;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--faint);font-family:"Cinzel",serif;font-weight:600;
+  }
+
+  /* ---------- status / progress ---------- */
+  .statusbar{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+    margin-bottom:14px;color:var(--muted);font-size:.95rem;
+  }
+  .statusbar .msg{flex:1 1 260px}
+  .statusbar .msg.error{color:#ff8f8f}
+  .progress{
+    flex:1 1 100%;height:8px;border-radius:99px;overflow:hidden;
+    background:#2a0810;border:1px solid var(--line-soft);display:none;
+  }
+  .progress.on{display:block}
+  .progress > div{
+    height:100%;width:0%;
+    background:linear-gradient(90deg,var(--blood-deep),var(--blood-bright));
+    box-shadow:0 0 14px rgba(229,56,59,.7);
+    transition:width .25s ease;
+  }
+  button.refresh{
+    font-family:"Cinzel",serif;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+    font-size:.78rem;color:#ffe9e4;cursor:pointer;
+    background:linear-gradient(180deg,var(--blood),var(--blood-deep));
+    border:1px solid #8f0f1a;border-radius:10px;padding:10px 18px;
+    box-shadow:0 6px 18px rgba(193,18,31,.35), inset 0 1px 0 rgba(255,255,255,.25);
+  }
+  button.refresh:hover:not(:disabled){filter:brightness(1.15)}
+  button.refresh:disabled{opacity:.5;cursor:wait}
+
+  /* ---------- controls ---------- */
+  .controls{
+    background:linear-gradient(160deg,rgba(43,10,21,.92),rgba(34,8,17,.92));
+    border:1px solid var(--line-soft);border-radius:var(--radius);
+    padding:16px;margin-bottom:18px;
+    box-shadow:0 12px 30px rgba(0,0,0,.5);
+  }
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+  .chip{
+    font-family:"IBM Plex Mono",monospace;font-size:.82rem;cursor:pointer;
+    color:var(--muted);background:#1a050c;border:1px solid var(--line);
+    border-radius:99px;padding:7px 14px;
+  }
+  .chip:hover{color:var(--ink);border-color:var(--blood)}
+  .chip.active{
+    color:#fff;background:linear-gradient(180deg,var(--blood),var(--blood-deep));
+    border-color:var(--blood-bright);
+    box-shadow:0 0 16px rgba(229,56,59,.55);
+  }
+  .chip .count{opacity:.75;font-size:.78em}
+  .fields{
+    display:grid;gap:12px;
+    grid-template-columns:2fr 1fr 1fr 1.4fr auto;
+    align-items:end;
+  }
+  @media (max-width:900px){.fields{grid-template-columns:1fr 1fr}}
+  @media (max-width:520px){.fields{grid-template-columns:1fr}}
+  .field label{
+    display:block;font-family:"Cinzel",serif;font-weight:600;font-size:.7rem;
+    letter-spacing:.18em;text-transform:uppercase;color:var(--faint);margin-bottom:6px;
+  }
+  .field input[type="search"],.field input[type="number"],.field select{
+    width:100%;color:var(--ink);background:#17040b;
+    border:1px solid var(--line);border-radius:10px;padding:10px 12px;
+    font-family:"IBM Plex Mono",monospace;font-size:.9rem;outline:none;
+  }
+  .field input:focus,.field select:focus{
+    border-color:var(--blood-bright);box-shadow:0 0 0 3px rgba(229,56,59,.25);
+  }
+  .sortrow{display:flex;gap:8px}
+  .sortrow select{flex:1}
+  button.dir{
+    font-family:"IBM Plex Mono",monospace;font-size:.95rem;cursor:pointer;
+    color:#ffe9e4;background:#2b0a15;border:1px solid var(--line);
+    border-radius:10px;padding:0 14px;min-height:42px;
+  }
+  button.dir:hover{border-color:var(--blood-bright)}
+  .toggles{display:flex;flex-wrap:wrap;gap:18px;margin-top:14px;color:var(--muted);font-size:.95rem}
+  .toggles label{display:flex;gap:8px;align-items:center;cursor:pointer}
+  .toggles input{accent-color:var(--blood);width:17px;height:17px;cursor:pointer}
+
+  .showing{color:var(--faint);font-style:italic;margin:0 2px 12px}
+
+  /* ---------- repo cards ---------- */
+  .repos{display:grid;gap:12px}
+  .repo{
+    display:flex;gap:14px;
+    background:linear-gradient(160deg,rgba(43,10,21,.85),rgba(28,6,13,.92));
+    border:1px solid var(--line-soft);border-left:4px solid var(--blood-deep);
+    border-radius:var(--radius);padding:16px;
+    box-shadow:0 8px 22px rgba(0,0,0,.45);
+    min-width:0;
+  }
+  .repo:hover{border-left-color:var(--blood-bright)}
+  .repo img.avatar{
+    width:46px;height:46px;border-radius:50%;flex:0 0 auto;
+    border:2px solid var(--blood-deep);background:#2b0a15;
+  }
+  .repo .body{flex:1;min-width:0}
+  .repo .rank{
+    font-family:"Cinzel",serif;font-weight:700;color:var(--blood-bright);
+    font-size:.95rem;margin-right:8px;
+  }
+  .repo h2{
+    display:inline;font-family:"IBM Plex Mono",monospace;font-weight:600;
+    font-size:1.05rem;margin:0;word-break:break-all;
+  }
+  .repo h2 a{color:var(--ink);text-decoration:none}
+  .repo h2 a:hover{color:var(--blood-bright);text-decoration:underline}
+  .repo .desc{margin:7px 0 0;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
+  .badges{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
+  .badge{
+    font-family:"IBM Plex Mono",monospace;font-size:.74rem;
+    padding:3px 10px;border-radius:99px;border:1px solid var(--line);
+    color:var(--muted);background:rgba(120,0,0,.16);text-decoration:none;
+  }
+  a.badge:hover{color:#fff}
+  .badge.topic{color:var(--gold);border-color:#6b4423;background:rgba(217,160,91,.10)}
+  .badge.pkg{color:#ffd9d4;border-color:var(--blood);background:rgba(193,18,31,.28);
+    box-shadow:0 0 10px rgba(229,56,59,.30)}
+  .badge.ws{color:#ffb3ab;border-color:#8f0f1a;background:rgba(120,0,0,.35)}
+  .badge.flag{color:var(--faint);border-style:dashed}
+  .meta{
+    display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:11px;
+    font-family:"IBM Plex Mono",monospace;font-size:.82rem;color:var(--faint);
+  }
+  .meta b{color:var(--ink);font-weight:600}
+  .meta .star b{color:var(--blood-bright)}
+  .topics{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .topic-tag{
+    font-family:"IBM Plex Mono",monospace;font-size:.7rem;color:#e8a49b;
+    background:rgba(193,18,31,.10);border:1px solid var(--line-soft);
+    padding:2px 8px;border-radius:99px;
+  }
+  .empty{
+    text-align:center;color:var(--muted);font-style:italic;
+    border:1px dashed var(--line);border-radius:var(--radius);padding:44px 20px;
+  }
+
+  footer{
+    max-width:1180px;margin:0 auto;padding:0 16px 44px;
+    color:var(--faint);font-size:.9rem;line-height:1.6;
+  }
+  footer code{font-family:"IBM Plex Mono",monospace;font-size:.85em;color:#e8a49b}
+</style>
+</head>
+<body>
+
+<header>
+  <!-- Blood dripping from the top edge: uneven pooled edge, narrow-necked
+       drips swelling into asymmetric teardrop bulbs, detached falling drops. -->
+  <svg class="drips" viewBox="0 0 1200 150" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="bloodGrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#8f0f1a"/>
+        <stop offset=".55" stop-color="#c1121f"/>
+        <stop offset="1" stop-color="#780000"/>
+      </linearGradient>
+    </defs>
+    <path fill="url(#bloodGrad)" d="M0,0 H1200 V14
+      C1160,20 1148,10 1118,17 C1096,22 1088,34 1078,52
+      C1072,63 1068,74 1062,74 C1056,74 1054,62 1052,48
+      C1049,28 1040,18 1010,15 C975,11 955,22 928,16
+      C905,11 896,26 888,44 C883,56 878,66 872,65
+      C866,64 865,50 862,36 C858,18 845,12 812,15
+      C778,18 760,9 726,14 C700,18 694,34 688,58
+      C684,74 679,88 672,88 C665,88 662,72 660,52
+      C657,28 648,16 618,14 C584,12 566,21 534,15
+      C508,10 500,24 493,42 C488,55 483,64 477,63
+      C471,62 470,48 467,34 C463,17 450,11 416,14
+      C382,17 362,8 330,13 C304,17 297,32 291,54
+      C287,70 282,82 275,82 C268,82 265,66 263,48
+      C260,26 250,15 220,13 C186,11 168,20 136,14
+      C110,9 102,22 95,40 C90,53 85,62 79,61
+      C73,60 72,46 69,32 C65,16 52,10 18,13
+      C10,14 4,13 0,12 Z"/>
+    <!-- detached falling drops (irregular teardrops, not circles) -->
+    <path fill="#c1121f" d="M672,104 C676,112 678,118 675,124 C672,130 664,130 662,123 C660,116 666,110 672,104 Z"/>
+    <path fill="#a30f1b" d="M275,98 C278,104 279,109 277,114 C275,119 268,119 267,113 C266,107 271,102 275,98 Z"/>
+    <path fill="#c1121f" d="M1062,90 C1065,96 1066,101 1064,106 C1062,111 1055,110 1054,105 C1053,99 1058,94 1062,90 Z"/>
+    <path fill="#8f0f1a" d="M477,79 C480,84 481,88 479,92 C477,96 471,96 470,91 C469,86 474,82 477,79 Z"/>
+    <!-- wet highlights on the longest drips -->
+    <path fill="rgba(255,180,170,.55)" d="M668,58 C667,68 666,78 668,84 C670,78 670,66 668,58 Z"/>
+    <path fill="rgba(255,180,170,.45)" d="M271,54 C270,62 270,72 272,78 C273,70 273,60 271,54 Z"/>
+    <path fill="rgba(255,180,170,.4)" d="M1058,52 C1057,58 1057,66 1059,70 C1060,63 1060,56 1058,52 Z"/>
+  </svg>
+
+  <!-- Amoeba splats with droplet-tipped streaks and satellite droplets -->
+  <svg class="splat left" viewBox="0 0 200 160" aria-hidden="true">
+    <path fill="#780000" opacity=".8" d="M96,28 C112,18 134,26 142,42 C158,40 172,54 166,70 C180,80 176,100 160,106 C162,124 144,136 128,128 C118,144 94,146 84,132 C66,140 48,128 52,110 C34,104 30,82 44,72 C36,54 52,38 68,44 C74,28 86,34 96,28 Z"/>
+    <path fill="#8f0f1a" opacity=".75" d="M104,52 C118,46 134,56 136,72 C146,82 140,100 126,104 C120,118 100,120 92,108 C76,110 64,94 72,82 C62,68 74,52 88,56 C92,48 98,56 104,52 Z"/>
+    <path fill="#780000" opacity=".7" d="M150,96 C164,104 178,116 186,132 C188,138 182,142 177,137 C166,124 156,112 148,102 Z"/>
+    <path fill="#780000" opacity=".65" d="M58,104 C46,116 34,124 20,130 C14,132 10,125 16,120 C30,112 44,104 54,96 Z"/>
+    <path fill="#a30f1b" opacity=".8" d="M186,138 C190,144 191,150 188,154 C185,158 178,156 178,150 C178,144 182,140 186,138 Z"/>
+    <path fill="#a30f1b" opacity=".7" d="M18,126 C21,131 22,136 19,139 C16,142 10,140 11,135 C12,130 15,127 18,126 Z"/>
+    <path fill="#8f0f1a" opacity=".6" d="M120,12 C123,17 124,21 122,25 C120,29 114,28 114,23 C114,18 117,14 120,12 Z"/>
+    <path fill="#8f0f1a" opacity=".55" d="M36,52 C39,57 39,61 37,64 C35,67 30,66 30,62 C30,57 33,54 36,52 Z"/>
+    <ellipse cx="98" cy="70" rx="16" ry="7" fill="rgba(255,170,160,.28)" transform="rotate(-18 98 70)"/>
+  </svg>
+  <svg class="splat right" viewBox="0 0 200 160" aria-hidden="true">
+    <path fill="#780000" opacity=".8" d="M96,28 C112,18 134,26 142,42 C158,40 172,54 166,70 C180,80 176,100 160,106 C162,124 144,136 128,128 C118,144 94,146 84,132 C66,140 48,128 52,110 C34,104 30,82 44,72 C36,54 52,38 68,44 C74,28 86,34 96,28 Z"/>
+    <path fill="#8f0f1a" opacity=".75" d="M104,52 C118,46 134,56 136,72 C146,82 140,100 126,104 C120,118 100,120 92,108 C76,110 64,94 72,82 C62,68 74,52 88,56 C92,48 98,56 104,52 Z"/>
+    <path fill="#780000" opacity=".7" d="M150,96 C164,104 178,116 186,132 C188,138 182,142 177,137 C166,124 156,112 148,102 Z"/>
+    <path fill="#a30f1b" opacity=".8" d="M186,138 C190,144 191,150 188,154 C185,158 178,156 178,150 C178,144 182,140 186,138 Z"/>
+    <path fill="#8f0f1a" opacity=".6" d="M120,12 C123,17 124,21 122,25 C120,29 114,28 114,23 C114,18 117,14 120,12 Z"/>
+    <ellipse cx="98" cy="70" rx="16" ry="7" fill="rgba(255,170,160,.28)" transform="rotate(-18 98 70)"/>
+  </svg>
+
+  <p class="kicker">The Blood Ecosystem on GitHub</p>
+  <h1>BLOOD</h1>
+  <p class="subtitle">Repos Dashboard</p>
+  <p class="tagline">
+    Every repo tagged <code>topic:blood</code>, cross-checked against reality:
+    a repo only earns its badge with a <code>package.blood</code> or
+    <code>workspace.blood</code> sitting in its root. No subdirectories, no tag noise.
+  </p>
+</header>
+
+<main>
+  <section class="stats" aria-label="Statistics">
+    <div class="stat"><div class="num" id="stat-gathered">—</div><div class="label">Repos gathered</div></div>
+    <div class="stat"><div class="num" id="stat-topic-total">—</div><div class="label">topic:blood on GitHub</div></div>
+    <div class="stat"><div class="num" id="stat-package">—</div><div class="label">Root package.blood</div></div>
+    <div class="stat"><div class="num" id="stat-workspace">—</div><div class="label">Root workspace.blood</div></div>
+  </section>
+
+  <div class="statusbar">
+    <div class="msg" id="status" role="status">Warming up the blood supply…</div>
+    <button class="refresh" id="refresh" type="button">↻ Refresh</button>
+    <div class="progress" id="progress"><div id="progress-fill"></div></div>
+  </div>
+
+  <section class="controls" aria-label="Filters and sorting">
+    <div class="chips" id="chips" role="group" aria-label="Set filter">
+      <button class="chip active" data-filter="all" type="button">All <span class="count" data-count="all"></span></button>
+      <button class="chip" data-filter="topic" type="button">topic:blood <span class="count" data-count="topic"></span></button>
+      <button class="chip" data-filter="package" type="button">package.blood <span class="count" data-count="package"></span></button>
+      <button class="chip" data-filter="workspace" type="button">workspace.blood <span class="count" data-count="workspace"></span></button>
+      <button class="chip" data-filter="both" type="button">Both manifests <span class="count" data-count="both"></span></button>
+    </div>
+
+    <div class="fields">
+      <div class="field">
+        <label for="search">Search</label>
+        <input id="search" type="search" placeholder="name, owner, description, topic…" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="language">Language</label>
+        <select id="language"><option value="">All languages</option></select>
+      </div>
+      <div class="field">
+        <label for="min-stars">Min stars</label>
+        <input id="min-stars" type="number" min="0" step="1" value="0">
+      </div>
+      <div class="field">
+        <label for="sort">Sort by</label>
+        <div class="sortrow">
+          <select id="sort">
+            <option value="stars">Stars</option>
+            <option value="forks">Forks</option>
+            <option value="watchers">Watchers</option>
+            <option value="issues">Open issues</option>
+            <option value="size">Size</option>
+            <option value="starsForks">Stars + forks</option>
+            <option value="pushed">Recently pushed</option>
+            <option value="updated">Recently updated</option>
+            <option value="created">Newest created</option>
+            <option value="name">Name</option>
+            <option value="owner">Owner</option>
+          </select>
+          <button class="dir" id="dir" type="button" title="Toggle sort direction" aria-label="Toggle sort direction">↓</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toggles">
+      <label><input type="checkbox" id="hide-forks"> Hide forks</label>
+      <label><input type="checkbox" id="hide-archived"> Hide archived</label>
+    </div>
+  </section>
+
+  <p class="showing" id="showing"></p>
+  <section class="repos" id="repos" aria-label="Repositories"></section>
+</main>
+
+<footer>
+  <p>
+    Detection is <strong>root-only</strong>: each candidate repo is checked for
+    <code>package.blood</code> and <code>workspace.blood</code> in its root directory
+    (on its default branch) — manifests in subdirectories are deliberately not counted.
+    Candidates come from GitHub search: <code>topic:blood</code> by stars, forks, recent
+    updates and newest creation, plus <code>topic:blood-lang</code> and
+    <code>topic:blood-language</code>, merged and deduplicated.
+    Results are cached in your browser for 6 hours to respect GitHub's unauthenticated
+    search rate limit; hit Refresh to force a fresh pull.
+  </p>
+</footer>
+
+<script>
+"use strict";
+
+/* ============================== config ============================== */
+
+const CACHE_KEY = "blood-repos-cache-v1";
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;      // 6 hours
+const SEARCH_GAP_MS = 1200;                   // unauthenticated search: 10 req/min
+const MANIFEST_CONCURRENCY = 8;
+const MANIFEST_RETRIES = 2;                   // extra attempts on non-404 failures
+
+const SEARCHES = [
+  { q: "topic:blood",          sort: "stars",   label: "topic:blood by stars" },
+  { q: "topic:blood",          sort: "forks",   label: "topic:blood by forks" },
+  { q: "topic:blood",          sort: "updated", label: "topic:blood by recent updates" },
+  { q: "topic:blood",          sort: "created", label: "topic:blood by newest" },
+  { q: "topic:blood-lang",     sort: "stars",   label: "topic:blood-lang by stars" },
+  { q: "topic:blood-language", sort: "stars",   label: "topic:blood-language by stars" }
+];
+
+/* ============================== state =============================== */
+
+const state = {
+  repos: [],
+  topicTotal: null,
+  fetchedAt: null,
+  filter: "all",
+  query: "",
+  language: "",
+  minStars: 0,
+  hideForks: false,
+  hideArchived: false,
+  sort: "stars",
+  dir: "desc",
+  loading: false
+};
+
+const el = (id) => document.getElementById(id);
+const els = {
+  status: el("status"),
+  progress: el("progress"),
+  progressFill: el("progress-fill"),
+  refresh: el("refresh"),
+  chips: el("chips"),
+  search: el("search"),
+  language: el("language"),
+  minStars: el("min-stars"),
+  sort: el("sort"),
+  dir: el("dir"),
+  hideForks: el("hide-forks"),
+  hideArchived: el("hide-archived"),
+  showing: el("showing"),
+  repos: el("repos"),
+  statGathered: el("stat-gathered"),
+  statTopicTotal: el("stat-topic-total"),
+  statPackage: el("stat-package"),
+  statWorkspace: el("stat-workspace")
+};
+
+/* ============================== helpers ============================= */
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function esc(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function fmtNum(n) {
+  if (n == null || Number.isNaN(n)) return "—";
+  return n.toLocaleString("en-US");
+}
+
+function fmtSize(kb) {
+  if (kb == null) return "—";
+  if (kb < 1024) return kb + " KB";
+  return (kb / 1024).toFixed(1) + " MB";
+}
+
+function fmtDate(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function timeAgo(iso) {
+  if (!iso) return "";
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return "";
+  const secs = Math.max(0, (Date.now() - then) / 1000);
+  const units = [
+    [60, "second"], [60, "minute"], [24, "hour"],
+    [30.44, "day"], [12, "month"], [Infinity, "year"]
+  ];
+  let value = secs, unit = "second";
+  for (const [limit, name] of units) {
+    unit = name;
+    if (value < limit) break;
+    value /= limit;
+  }
+  value = Math.floor(value);
+  if (value <= 0) return "just now";
+  return value + " " + unit + (value === 1 ? "" : "s") + " ago";
+}
+
+function setStatus(message, isError) {
+  els.status.textContent = message;
+  els.status.classList.toggle("error", Boolean(isError));
+}
+
+function setProgress(done, total) {
+  if (!total) {
+    els.progress.classList.remove("on");
+    els.progressFill.style.width = "0%";
+    return;
+  }
+  els.progress.classList.add("on");
+  els.progressFill.style.width = Math.round((done / total) * 100) + "%";
+}
+
+/* ============================ GitHub fetch ========================== */
+
+async function searchRepos(search) {
+  const params = new URLSearchParams({
+    q: search.q, sort: search.sort, order: "desc", per_page: "100"
+  });
+  const res = await fetch("https://api.github.com/search/repositories?" + params, {
+    headers: { "Accept": "application/vnd.github+json" }
+  });
+  if (res.status === 403 || res.status === 429) {
+    const reset = res.headers.get("x-ratelimit-reset");
+    let when = "";
+    if (reset) {
+      const at = new Date(Number(reset) * 1000);
+      if (!Number.isNaN(at.getTime())) {
+        when = " It resets around " +
+          at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + ".";
+      }
+    }
+    throw new Error(
+      "GitHub's unauthenticated search rate limit is exhausted (10 searches/minute)." +
+      when + " Wait a bit, then hit Refresh — cached data, if any, is still shown below."
+    );
+  }
+  if (!res.ok) {
+    throw new Error("GitHub search failed (" + res.status + ") for " + search.label + ".");
+  }
+  return res.json();
+}
+
+function normalize(item, fromTopicBlood) {
+  return {
+    fullName: item.full_name,
+    name: item.name,
+    owner: item.owner ? item.owner.login : "",
+    avatar: item.owner ? item.owner.avatar_url : "",
+    url: item.html_url,
+    description: item.description || "",
+    language: item.language || "",
+    stars: item.stargazers_count || 0,
+    forks: item.forks_count || 0,
+    watchers: item.watchers_count || 0,
+    issues: item.open_issues_count || 0,
+    size: item.size || 0,
+    pushedAt: item.pushed_at || "",
+    updatedAt: item.updated_at || "",
+    createdAt: item.created_at || "",
+    topics: Array.isArray(item.topics) ? item.topics : [],
+    fork: Boolean(item.fork),
+    archived: Boolean(item.archived),
+    defaultBranch: item.default_branch || "main",
+    topicBlood: Boolean(fromTopicBlood) ||
+      (Array.isArray(item.topics) && item.topics.includes("blood")),
+    hasPackage: false,
+    hasWorkspace: false
+  };
+}
+
+/* Root-only manifest check. 200 = present, 404 = absent, anything else
+   (throttling, network hiccup) is retried before giving up. */
+async function checkManifest(repo, filename) {
+  const url = "https://raw.githubusercontent.com/" + repo.fullName + "/" +
+    encodeURIComponent(repo.defaultBranch) + "/" + filename;
+  for (let attempt = 0; attempt <= MANIFEST_RETRIES; attempt++) {
+    try {
+      const res = await fetch(url, { method: "HEAD", cache: "no-store" });
+      if (res.status === 200) return true;
+      if (res.status === 404) return false;
+      // non-404 failure (e.g. CDN throttling): back off and retry
+    } catch (err) {
+      // network error: back off and retry
+    }
+    if (attempt < MANIFEST_RETRIES) await sleep(600 * (attempt + 1) + Math.random() * 400);
+  }
+  return false;
+}
+
+async function verifyManifests(repos) {
+  let done = 0;
+  const queue = repos.slice();
+  async function worker() {
+    while (queue.length) {
+      const repo = queue.shift();
+      repo.hasPackage = await checkManifest(repo, "package.blood");
+      repo.hasWorkspace = await checkManifest(repo, "workspace.blood");
+      done++;
+      if (done % 10 === 0 || done === repos.length) {
+        setProgress(done, repos.length);
+        setStatus("Checking root manifests… " + done + " / " + repos.length + " repos");
+      }
+    }
+  }
+  const workers = [];
+  for (let i = 0; i < Math.min(MANIFEST_CONCURRENCY, repos.length); i++) {
+    workers.push(worker());
+  }
+  await Promise.all(workers);
+  setProgress(0, 0);
+}
+
+async function fetchAll() {
+  const byName = new Map();
+  let topicTotal = null;
+
+  for (let i = 0; i < SEARCHES.length; i++) {
+    const search = SEARCHES[i];
+    setStatus("Searching GitHub: " + search.label + " (" + (i + 1) + "/" + SEARCHES.length + ")…");
+    const data = await searchRepos(search);
+    if (search.q === "topic:blood" && topicTotal == null &&
+        typeof data.total_count === "number") {
+      topicTotal = data.total_count;
+    }
+    for (const item of data.items || []) {
+      const existing = byName.get(item.full_name);
+      if (existing) {
+        if (search.q === "topic:blood") existing.topicBlood = true;
+      } else {
+        byName.set(item.full_name, normalize(item, search.q === "topic:blood"));
+      }
+    }
+    if (i < SEARCHES.length - 1) await sleep(SEARCH_GAP_MS);
+  }
+
+  const repos = Array.from(byName.values());
+  setStatus("Gathered " + repos.length + " candidate repos. Checking root manifests…");
+  await verifyManifests(repos);
+  return { repos, topicTotal };
+}
+
+/* ============================== caching ============================= */
+
+function saveCache() {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({
+      fetchedAt: state.fetchedAt,
+      topicTotal: state.topicTotal,
+      repos: state.repos
+    }));
+  } catch (err) {
+    // storage full / unavailable: dashboard still works, just uncached
+  }
+}
+
+function loadCache() {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || !Array.isArray(data.repos) || !data.fetchedAt) return null;
+    return data;
+  } catch (err) {
+    return null;
+  }
+}
+
+async function refresh(force) {
+  if (state.loading) return;
+
+  const cached = loadCache();
+  if (!force && cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
+    state.repos = cached.repos;
+    state.topicTotal = cached.topicTotal;
+    state.fetchedAt = cached.fetchedAt;
+    setStatus("Showing cached data from " + timeAgo(new Date(cached.fetchedAt).toISOString()) +
+      " (" + fmtDate(new Date(cached.fetchedAt).toISOString()) + "). Hit Refresh for a fresh pull.");
+    renderAll();
+    return;
+  }
+
+  state.loading = true;
+  els.refresh.disabled = true;
+  try {
+    const { repos, topicTotal } = await fetchAll();
+    state.repos = repos;
+    state.topicTotal = topicTotal;
+    state.fetchedAt = Date.now();
+    saveCache();
+    setStatus("Fresh data pulled just now. Cached for 6 hours — reloads won't burn GitHub's rate limit.");
+    renderAll();
+  } catch (err) {
+    if (cached) {
+      state.repos = cached.repos;
+      state.topicTotal = cached.topicTotal;
+      state.fetchedAt = cached.fetchedAt;
+      renderAll();
+    }
+    setStatus(err.message || "Something went wrong while talking to GitHub.", true);
+  } finally {
+    state.loading = false;
+    els.refresh.disabled = false;
+    setProgress(0, 0);
+  }
+}
+
+/* ========================== filter + sort =========================== */
+
+function matchesFilter(repo) {
+  switch (state.filter) {
+    case "topic": return repo.topicBlood;
+    case "package": return repo.hasPackage;
+    case "workspace": return repo.hasWorkspace;
+    case "both": return repo.hasPackage && repo.hasWorkspace;
+    default: return true;
+  }
+}
+
+function visibleRepos() {
+  const q = state.query.trim().toLowerCase();
+  const list = state.repos.filter((repo) => {
+    if (!matchesFilter(repo)) return false;
+    if (state.language && repo.language !== state.language) return false;
+    if (repo.stars < state.minStars) return false;
+    if (state.hideForks && repo.fork) return false;
+    if (state.hideArchived && repo.archived) return false;
+    if (q) {
+      const haystack = (repo.fullName + " " + repo.description + " " +
+        repo.language + " " + repo.topics.join(" ")).toLowerCase();
+      if (!haystack.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const key = {
+    stars: (r) => r.stars,
+    forks: (r) => r.forks,
+    watchers: (r) => r.watchers,
+    issues: (r) => r.issues,
+    size: (r) => r.size,
+    starsForks: (r) => r.stars + r.forks,
+    pushed: (r) => Date.parse(r.pushedAt) || 0,
+    updated: (r) => Date.parse(r.updatedAt) || 0,
+    created: (r) => Date.parse(r.createdAt) || 0,
+    name: (r) => r.name.toLowerCase(),
+    owner: (r) => r.owner.toLowerCase()
+  }[state.sort];
+
+  const sign = state.dir === "asc" ? 1 : -1;
+  list.sort((a, b) => {
+    const va = key(a), vb = key(b);
+    if (va < vb) return -1 * sign;
+    if (va > vb) return 1 * sign;
+    return b.stars - a.stars || a.fullName.localeCompare(b.fullName);
+  });
+  return list;
+}
+
+/* ============================== render ============================== */
+
+function renderStats() {
+  els.statGathered.textContent = fmtNum(state.repos.length);
+  els.statTopicTotal.textContent = fmtNum(state.topicTotal);
+  els.statPackage.textContent = fmtNum(state.repos.filter((r) => r.hasPackage).length);
+  els.statWorkspace.textContent = fmtNum(state.repos.filter((r) => r.hasWorkspace).length);
+
+  const counts = {
+    all: state.repos.length,
+    topic: state.repos.filter((r) => r.topicBlood).length,
+    package: state.repos.filter((r) => r.hasPackage).length,
+    workspace: state.repos.filter((r) => r.hasWorkspace).length,
+    both: state.repos.filter((r) => r.hasPackage && r.hasWorkspace).length
+  };
+  document.querySelectorAll("[data-count]").forEach((node) => {
+    node.textContent = "(" + fmtNum(counts[node.dataset.count]) + ")";
+  });
+}
+
+function renderLanguages() {
+  const langs = Array.from(new Set(
+    state.repos.map((r) => r.language).filter(Boolean)
+  )).sort((a, b) => a.localeCompare(b));
+  const current = state.language;
+  els.language.innerHTML = '<option value="">All languages</option>' +
+    langs.map((lang) =>
+      '<option value="' + esc(lang) + '"' +
+      (lang === current ? " selected" : "") + ">" + esc(lang) + "</option>"
+    ).join("");
+  if (current && !langs.includes(current)) state.language = "";
+}
+
+function manifestUrl(repo, filename) {
+  return repo.url + "/blob/" + encodeURIComponent(repo.defaultBranch) + "/" + filename;
+}
+
+function repoCard(repo, index) {
+  const badges = [];
+  if (repo.topicBlood) badges.push('<span class="badge topic">topic:blood</span>');
+  if (repo.hasPackage) {
+    badges.push('<a class="badge pkg" href="' + esc(manifestUrl(repo, "package.blood")) +
+      '" target="_blank" rel="noopener">package.blood ✓</a>');
+  }
+  if (repo.hasWorkspace) {
+    badges.push('<a class="badge ws" href="' + esc(manifestUrl(repo, "workspace.blood")) +
+      '" target="_blank" rel="noopener">workspace.blood ✓</a>');
+  }
+  if (repo.fork) badges.push('<span class="badge flag">fork</span>');
+  if (repo.archived) badges.push('<span class="badge flag">archived</span>');
+
+  const topics = repo.topics.slice(0, 8).map((t) =>
+    '<span class="topic-tag">' + esc(t) + "</span>").join("");
+
+  return '<article class="repo">' +
+    (repo.avatar
+      ? '<img class="avatar" src="' + esc(repo.avatar) + '" alt="" loading="lazy" width="46" height="46">'
+      : "") +
+    '<div class="body">' +
+      '<span class="rank">#' + (index + 1) + "</span>" +
+      '<h2><a href="' + esc(repo.url) + '" target="_blank" rel="noopener">' +
+        esc(repo.fullName) + "</a></h2>" +
+      (repo.description ? '<p class="desc">' + esc(repo.description) + "</p>" : "") +
+      (badges.length ? '<div class="badges">' + badges.join("") + "</div>" : "") +
+      '<div class="meta">' +
+        (repo.language ? "<span>● " + esc(repo.language) + "</span>" : "") +
+        '<span class="star">★ <b>' + fmtNum(repo.stars) + "</b></span>" +
+        "<span>⑂ <b>" + fmtNum(repo.forks) + "</b> forks</span>" +
+        "<span>👁 <b>" + fmtNum(repo.watchers) + "</b> watchers</span>" +
+        "<span>◎ <b>" + fmtNum(repo.issues) + "</b> issues</span>" +
+        "<span>" + fmtSize(repo.size) + "</span>" +
+        "<span>pushed " + fmtDate(repo.pushedAt) +
+          (repo.pushedAt ? " (" + timeAgo(repo.pushedAt) + ")" : "") + "</span>" +
+        "<span>created " + fmtDate(repo.createdAt) + "</span>" +
+      "</div>" +
+      (topics ? '<div class="topics">' + topics + "</div>" : "") +
+    "</div></article>";
+}
+
+function renderList() {
+  const list = visibleRepos();
+  els.showing.textContent = state.repos.length
+    ? "Showing " + fmtNum(list.length) + " of " + fmtNum(state.repos.length) + " gathered repos."
+    : "";
+  els.repos.innerHTML = list.length
+    ? list.map(repoCard).join("")
+    : '<div class="empty">No repos match. The blood has run dry — loosen a filter.</div>';
+}
+
+function renderAll() {
+  renderStats();
+  renderLanguages();
+  renderList();
+}
+
+/* ============================== events ============================== */
+
+els.chips.addEventListener("click", (event) => {
+  const chip = event.target.closest("[data-filter]");
+  if (!chip) return;
+  state.filter = chip.dataset.filter;
+  els.chips.querySelectorAll(".chip").forEach((c) =>
+    c.classList.toggle("active", c === chip));
+  renderList();
+});
+
+els.search.addEventListener("input", () => {
+  state.query = els.search.value;
+  renderList();
+});
+
+els.language.addEventListener("change", () => {
+  state.language = els.language.value;
+  renderList();
+});
+
+els.minStars.addEventListener("input", () => {
+  const value = parseInt(els.minStars.value, 10);
+  state.minStars = Number.isNaN(value) || value < 0 ? 0 : value;
+  renderList();
+});
+
+els.sort.addEventListener("change", () => {
+  state.sort = els.sort.value;
+  // Name/owner read naturally A→Z; everything else biggest/newest first.
+  state.dir = (state.sort === "name" || state.sort === "owner") ? "asc" : "desc";
+  els.dir.textContent = state.dir === "asc" ? "↑" : "↓";
+  renderList();
+});
+
+els.dir.addEventListener("click", () => {
+  state.dir = state.dir === "asc" ? "desc" : "asc";
+  els.dir.textContent = state.dir === "asc" ? "↑" : "↓";
+  renderList();
+});
+
+els.hideForks.addEventListener("change", () => {
+  state.hideForks = els.hideForks.checked;
+  renderList();
+});
+
+els.hideArchived.addEventListener("change", () => {
+  state.hideArchived = els.hideArchived.checked;
+  renderList();
+});
+
+els.refresh.addEventListener("click", () => refresh(true));
+
+/* ================================ init ============================== */
+
+refresh(false);
+</script>
+</body>
+</html>
