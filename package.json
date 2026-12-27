@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Bloody-themed dashboard of the Blood ecosystem on GitHub: topic:blood repos cross-checked against root package.blood / workspace.blood, with rich sorting and filters.",
+  "description": "Blood Repos \u2014 Blood language GitHub dashboard & index: topic:blood repos cross-checked for verified root package.blood and workspace.blood manifests, with rich sorting and filters.",
   "scripts": {
     "dev": "tsx server/dev.ts",
     "build": "tsc -p tsconfig.json --noEmit && vite build",
@@ -22,5 +22,21 @@
     "tsx": "^4.19.4",
     "typescript": "^5.8.3",
     "vite": "^6.3.5"
-  }
+  },
+  "homepage": "https://blood-repos.vercel.app/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/k1lgor/blood-repos.git"
+  },
+  "author": "k1lgor",
+  "keywords": [
+    "blood",
+    "blood-lang",
+    "blood-language",
+    "package.blood",
+    "workspace.blood",
+    "github",
+    "dashboard",
+    "programming-language"
+  ]
 }

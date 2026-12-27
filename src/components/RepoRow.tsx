@@ -16,7 +16,7 @@ export default function RepoRow({ repo: r, rank, onTopic }: Props) {
       <div className="row-body">
         <span className="repo-name">
           <span className="owner">{r.owner} /</span>{" "}
-          <a href={r.htmlUrl} target="_blank" rel="noopener">{r.name}</a>
+          <a href={r.htmlUrl} target="_blank" rel="noopener" aria-label={`${r.owner}/${r.name} on GitHub`}>{r.name}</a>
         </span>
         <span className="badges">
           {r.hasWorkspaceBlood && <span className="badge ws">workspace.blood ✓</span>}
@@ -47,12 +47,12 @@ export default function RepoRow({ repo: r, rank, onTopic }: Props) {
         {(r.hasPackageBlood || r.hasWorkspaceBlood || members.length > 0) && (
           <div className="manifest-line">
             {r.hasPackageBlood && (
-              <a href={`${r.htmlUrl}/blob/HEAD/package.blood`} target="_blank" rel="noopener">
+              <a href={`${r.htmlUrl}/blob/HEAD/package.blood`} target="_blank" rel="noopener" aria-label={`package.blood manifest of ${r.owner}/${r.name}`}>
                 package.blood ↗
               </a>
             )}
             {r.hasWorkspaceBlood && (
-              <a href={`${r.htmlUrl}/blob/HEAD/workspace.blood`} target="_blank" rel="noopener">
+              <a href={`${r.htmlUrl}/blob/HEAD/workspace.blood`} target="_blank" rel="noopener" aria-label={`workspace.blood manifest of ${r.owner}/${r.name}`}>
                 workspace.blood ↗
               </a>
             )}

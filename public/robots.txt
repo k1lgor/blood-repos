@@ -1,0 +1,6 @@
+# Blood Repos — Blood language GitHub dashboard
+# https://blood-repos.vercel.app/
+User-agent: *
+Allow: /
+
+Sitemap: https://blood-repos.vercel.app/sitemap.xml

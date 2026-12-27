@@ -1,18 +1,55 @@
-# blood-repos 🩸
+# Blood Repos 🩸 — Blood Language GitHub Dashboard & Package Index
 
-A bloody-themed dashboard of the [Blood](https://github.com/topics/blood) ecosystem on GitHub.
+[![Live on Vercel](https://img.shields.io/badge/live-blood--repos.vercel.app-8f0f1d)](https://blood-repos.vercel.app/)
+[![GitHub stars](https://img.shields.io/github/stars/k1lgor/blood-repos?style=flat&color=b3122a)](https://github.com/k1lgor/blood-repos/stargazers)
+[![Built with Vite + React + TypeScript](https://img.shields.io/badge/Vite%20%2B%20React%20%2B%20TypeScript-0c0406)](https://blood-repos.vercel.app/)
 
-The `blood` topic is noisy — plenty of repos carry the tag without being Blood projects at all.
-This dashboard cross-checks the tag against reality: a repo only earns its manifest badge if it
-actually ships a Blood manifest in its root.
+**Live dashboard: [blood-repos.vercel.app](https://blood-repos.vercel.app/)**
 
-This is the multi-file Vercel version (Vite + React + TypeScript frontend, serverless API),
-ported from the original single-file dashboard.
+**Blood Repos** is a bloody-themed dashboard and index of the
+[Blood programming language](https://github.com/topics/blood) ecosystem on GitHub.
+It discovers repositories through GitHub topic search (`topic:blood`, `topic:blood-lang`,
+`topic:blood-language`) and README mentions of `package.blood` / `workspace.blood`, then
+cross-checks every candidate against reality: a repo only earns its manifest badge if a
+verified `package.blood` and/or `workspace.blood` manifest actually exists in the
+repository root. The `blood` topic alone is noisy — plenty of repos carry the tag without
+being Blood projects at all — so the root-manifest verification is what separates real
+Blood packages and workspaces from tag noise.
+
+![Blood Repos — Blood language GitHub dashboard](public/og.png)
+
+## Features
+
+- **Verified Blood manifests** — root-only `package.blood` and `workspace.blood` checks
+  (subdirectories deliberately never count), with workspace members parsed for display.
+- **GitHub topic discovery** — 10 server-side GitHub searches across `topic:blood`,
+  `topic:blood-lang`, `topic:blood-language` and `package.blood` / `workspace.blood`
+  README mentions, merged and deduplicated.
+- **Rich sorting** — stars, forks, watchers, open issues, repository size, stars + forks,
+  recently pushed, recently updated, newest created, name and owner, either direction,
+  plus one-click quick sorts (top starred, fresh pushes, newest, most forked).
+- **Filtering & search** — repo-set filters (all / topic:blood / package.blood /
+  workspace.blood / topic + manifest), full-text search over name, description, topics and
+  workspace members, language filter with counts, minimum-stars presets, hide
+  forks/archived toggles.
+- **Bloody theme** — blood-drip header, Nosifer/Cinzel/Spectral/IBM Plex Mono type,
+  light bone theme with a dark maroon variant via `prefers-color-scheme`.
+- **Server-side data pipeline** — a Vercel serverless function gathers and caches the
+  snapshot (6-hour CDN cache + daily cron refresh), so visitors never burn GitHub API
+  rate limits. The raw snapshot is public JSON at
+  [`/api/repos`](https://blood-repos.vercel.app/api/repos).
+
+## Tech stack
+
+Vite + React + TypeScript frontend, a Node serverless API (`api/repos.ts`) on Vercel,
+GitHub Search + raw-content APIs as the data source. No database — the gathered snapshot
+is cached in memory per warm instance and at the CDN.
 
 ## Architecture
 
 ```
-index.html              Vite entry page
+index.html              Vite entry page (SEO meta, Open Graph, JSON-LD, noscript fallback)
+public/                 og.png, favicon/icons, robots.txt, sitemap.xml, web manifest
 src/
   main.tsx              React root
   App.tsx               State, data loading, page composition
@@ -88,3 +125,8 @@ never wait for that.
 A manifest badge is earned only by `package.blood` and/or `workspace.blood` verified in
 the repo root. Workspace members are parsed for display and search only; member
 subdirectories are never checked for manifests.
+
+## License
+
+No license file yet — all rights reserved by the author. The gathered repository data
+comes from the public GitHub API and belongs to its respective owners.
