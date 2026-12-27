@@ -115,7 +115,6 @@ export default function App() {
         loading={loading}
         onRefresh={() => void load(true)}
         repos={view}
-        total={repos.length}
       />
       <main className="wrap dashboard">
         <Controls
@@ -154,8 +153,8 @@ export default function App() {
             </div>
           ) : (
             <ol className="rows">
-              {view.slice(0, visible).map((repo) => (
-                <RepoRow key={repo.id} repo={repo} onTopic={selectTopic} />
+              {view.slice(0, visible).map((repo, index) => (
+                <RepoRow key={repo.id} repo={repo} rank={index + 1} onTopic={selectTopic} />
               ))}
             </ol>
           )}

@@ -13,7 +13,7 @@ export interface FilterDef {
 }
 
 export const FILTERS: FilterDef[] = [
-  { key: "all", label: "All repositories", test: () => true },
+  { key: "all", label: "All", test: () => true },
   { key: "topic", label: "Blood topic", test: (r) => r.inTopicBlood },
   { key: "pkg", label: "Packages", test: (r) => r.hasPackageBlood },
   { key: "ws", label: "Workspaces", test: (r) => r.hasWorkspaceBlood },
@@ -46,10 +46,10 @@ export const SORTS: SortDef[] = [
 ];
 
 export const QUICK_SORTS: { key: SortKey; label: string }[] = [
-  { key: "stars", label: "Top starred" },
-  { key: "pushed", label: "Fresh pushes" },
+  { key: "stars", label: "Stars" },
+  { key: "pushed", label: "Pushed" },
   { key: "created", label: "Newest" },
-  { key: "forks", label: "Most forked" },
+  { key: "forks", label: "Forks" },
 ];
 
 export interface ViewOptions {

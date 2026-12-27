@@ -32,8 +32,9 @@ Blood packages and workspaces from tag noise.
   workspace.blood / topic + manifest), full-text search over name, description, topics and
   workspace members, language filter with counts, minimum-stars presets, hide
   forks/archived toggles.
-- **Responsive dashboard** — a filter sidebar on desktop, collapsible filters on phones,
-  expandable repository details and a dark theme via `prefers-color-scheme`.
+- **Responsive dashboard** — expandable repository details and a dark layout based on
+  [blood-lang.org](https://blood-lang.org/). Anton and OpenMono are served locally
+  with their OFL licenses in `public/fonts/`.
 - **Server-side data pipeline** — a Vercel serverless function gathers and caches the
   snapshot (6-hour CDN cache + daily cron refresh), so visitors never burn GitHub API
   rate limits. The raw snapshot is public JSON at
@@ -53,7 +54,7 @@ public/                 og.png, favicon/icons, robots.txt, sitemap.xml, web mani
 src/
   main.tsx              React root
   App.tsx               State, data loading, page composition
-  theme.css             Dashboard layout and light/dark themes
+  theme.css             Dashboard layout, typography and theme
   components/           Header, StatStrip, LanguagePills,
                         Controls, RepoRow, Footer
   lib/

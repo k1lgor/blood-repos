@@ -2,14 +2,9 @@ import { useRef, useState, type RefObject } from "react";
 import {
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
-  BookMarked,
-  Boxes,
   Check,
   ListFilter,
-  Package,
   Search,
-  ShieldCheck,
-  Tag,
 } from "lucide-react";
 import {
   FILTERS,
@@ -32,8 +27,6 @@ interface Props {
   onClear: () => void;
   matches: number;
 }
-
-const icons = { all: BookMarked, topic: Tag, pkg: Package, ws: Boxes, topicPlus: ShieldCheck };
 
 export default function Controls({
   search,
@@ -61,13 +54,25 @@ export default function Controls({
 
   return (
     <>
+      <div className="categories" role="group" aria-label="Repository type">
+        {FILTERS.map(({ key, label }) => (
+          <button
+            type="button"
+            key={key}
+            aria-pressed={options.filter === key}
+            onClick={() => onChange({ filter: key })}
+          >
+            {label} <span>{fmtFull(counts[key])}</span>
+          </button>
+        ))}
+      </div>
       <div className="toolbar">
         <label className="search">
           <Search size={19} />
           <input
             ref={search}
             type="search"
-            placeholder="Search repos, owners, topics…"
+            placeholder="Search repositories…"
             aria-label="Search repositories"
             value={options.search}
             onChange={(e) => onChange({ search: e.target.value })}
@@ -114,22 +119,6 @@ export default function Controls({
           if (expanded && event.key === "Escape") closeFilters();
         }}
       >
-        <div className="filter-group">
-          <h2>Repositories</h2>
-          {FILTERS.map(({ key, label }) => {
-            const Icon = icons[key];
-            return (
-              <button
-                type="button"
-                key={key}
-                aria-pressed={options.filter === key}
-                onClick={() => onChange({ filter: key })}
-              >
-                <Icon size={17} /> {label} <span className="count">{fmtFull(counts[key])}</span>
-              </button>
-            );
-          })}
-        </div>
         <LanguagePills
           languages={languages}
           active={options.lang}

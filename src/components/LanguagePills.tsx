@@ -1,5 +1,3 @@
-import { langColor } from "../lib/format";
-
 interface Props {
   languages: [string, number][];
   active: string;
@@ -17,8 +15,11 @@ export default function LanguagePills({ languages, active, onSelect }: Props) {
           aria-pressed={active === lang}
           onClick={() => onSelect(active === lang ? "" : lang)}
         >
-          <span className="dot" style={{ background: langColor(lang) }} />
-          {lang} <span className="count">{n}</span>
+          <span>{lang}</span>
+          <span className="meter" aria-hidden="true">
+            <span style={{ width: `${(100 * n) / languages[0][1]}%` }} />
+          </span>
+          <span className="count">{n}</span>
         </button>
       ))}
       <select aria-label="Filter by language" value={active} onChange={(e) => onSelect(e.target.value)}>
