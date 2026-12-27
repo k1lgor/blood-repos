@@ -3,935 +3,895 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BLOOD — GitHub Repos Dashboard</title>
-<meta name="description" content="A bloody-themed dashboard of the Blood ecosystem on GitHub: topic:blood repos plus repos with a root package.blood or workspace.blood.">
+<title>Blood repos, ranked your way — GitHub Dashboard</title>
+<meta name="description" content="A bloody-themed dashboard of the Blood ecosystem on GitHub: topic:blood repos plus repos with a verified root package.blood or workspace.blood, with rich sorting and filters.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nosifer&family=Cinzel:wght@600;700&family=Spectral:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600;700&family=Nosifer&family=Spectral:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
 <style>
+:root{
+  --bg:#f4ead9; --bg2:#efe0c8; --surface:#fbf5e8; --surface2:#f7ecd7;
+  --text:#2b1410; --muted:#7a5a4e; --faint:#a07d6c;
+  --border:#dcc3a4; --border-strong:#c39a72;
+  --blood:#a31621; --blood-bright:#c1121f; --blood-deep:#6d0a12;
+  --amber:#9a6206; --amber-bg:#f6e3bb; --violet:#5b3a8e; --violet-bg:#e4d9f5;
+  --red-bg:#f3d2cd; --green:#1e7a34;
+  --chip:#fbf5e8; --chip-active:#a31621; --chip-active-text:#fff5ea;
+  --shadow:0 1px 3px rgba(80,20,10,.14);
+  --drip:#8f1019; --drip-dark:#5d070d; --drip-hi:rgba(255,190,170,.55);
+}
+@media (prefers-color-scheme: dark){
   :root{
-    --bg:#12040a;
-    --bg2:#1d060d;
-    --panel:#220811;
-    --panel2:#2b0a15;
-    --ink:#f3e2d8;
-    --muted:#c9a294;
-    --faint:#9a7163;
-    --blood:#c1121f;
-    --blood-bright:#e5383b;
-    --blood-deep:#780000;
-    --blood-dark:#4a0208;
-    --line:#57101d;
-    --line-soft:#3d0b16;
-    --gold:#d9a05b;
-    --radius:14px;
+    --bg:#160607; --bg2:#1e090a; --surface:#220c0d; --surface2:#2a1011;
+    --text:#f0ded2; --muted:#c09a8a; --faint:#8f6a5c;
+    --border:#4a2120; --border-strong:#6e2f2a;
+    --blood:#e5383b; --blood-bright:#ff4d4d; --blood-deep:#ba1826;
+    --amber:#e0a83c; --amber-bg:#3a2a0e; --violet:#b79ced; --violet-bg:#2c1e47;
+    --red-bg:#431114; --green:#4cc46a;
+    --chip:#220c0d; --chip-active:#ba1826; --chip-active-text:#fff0e6;
+    --shadow:0 1px 4px rgba(0,0,0,.5);
+    --drip:#c1121f; --drip-dark:#660708; --drip-hi:rgba(255,200,180,.5);
   }
-  *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{
-    margin:0;
-    color:var(--ink);
-    font-family:"Spectral",Georgia,serif;
-    background:
-      radial-gradient(1100px 520px at 85% -10%, rgba(193,18,31,.28), transparent 60%),
-      radial-gradient(900px 600px at -10% 0%, rgba(120,0,0,.35), transparent 55%),
-      radial-gradient(700px 500px at 50% 115%, rgba(120,0,0,.22), transparent 60%),
-      linear-gradient(180deg,var(--bg2),var(--bg) 340px);
-    min-height:100vh;
-    overflow-x:hidden;
-  }
-  ::selection{background:var(--blood);color:#fff}
-  a{color:var(--blood-bright)}
-  a:hover{color:#ff6b6e}
-
-  /* ---------- header ---------- */
-  header{
-    position:relative;
-    padding:64px 20px 30px;
-    text-align:center;
-    border-bottom:1px solid var(--line);
-    background:
-      radial-gradient(620px 260px at 50% 0%, rgba(193,18,31,.20), transparent 70%),
-      linear-gradient(180deg, rgba(74,2,8,.55), rgba(18,4,10,0));
-    overflow:hidden;
-  }
-  .drips{
-    position:absolute;inset:0 0 auto 0;height:150px;width:100%;
-    pointer-events:none;
-  }
-  .splat{
-    position:absolute;pointer-events:none;opacity:.85;
-  }
-  .splat.left{left:-26px;top:34px;width:190px;transform:rotate(-14deg)}
-  .splat.right{right:-34px;top:58px;width:230px;transform:rotate(160deg)}
-  @media (max-width:640px){
-    .splat.left{width:110px;left:-40px}
-    .splat.right{width:130px;right:-52px}
-  }
-  .kicker{
-    font-family:"Cinzel",serif;font-weight:700;letter-spacing:.42em;
-    text-transform:uppercase;font-size:.72rem;color:var(--gold);
-    margin:0 0 6px;text-indent:.42em;
-  }
-  h1{
-    font-family:"Nosifer",cursive;font-weight:400;
-    font-size:clamp(3.2rem,11vw,6.4rem);
-    line-height:1.05;margin:0;
-    color:var(--blood-bright);
-    text-shadow:0 0 26px rgba(229,56,59,.45),0 3px 0 var(--blood-dark),0 10px 34px rgba(0,0,0,.8);
-  }
-  .subtitle{
-    font-family:"Cinzel",serif;font-weight:600;letter-spacing:.3em;text-indent:.3em;
-    text-transform:uppercase;font-size:clamp(.72rem,2.4vw,.95rem);
-    color:var(--muted);margin:10px 0 0;
-  }
-  .tagline{
-    max-width:680px;margin:16px auto 0;color:var(--muted);
-    font-size:1.02rem;line-height:1.55;
-  }
-  .tagline code{
-    font-family:"IBM Plex Mono",monospace;font-size:.86em;color:#ffb3ab;
-    background:rgba(193,18,31,.14);border:1px solid var(--line-soft);
-    padding:.08em .38em;border-radius:6px;white-space:nowrap;
-  }
-
-  main{max-width:1180px;margin:0 auto;padding:26px 16px 60px}
-
-  /* ---------- stats ---------- */
-  .stats{
-    display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
-    gap:12px;margin-bottom:18px;
-  }
-  .stat{
-    background:linear-gradient(160deg,var(--panel2),var(--panel));
-    border:1px solid var(--line-soft);border-top:3px solid var(--blood-deep);
-    border-radius:var(--radius);padding:14px 16px 12px;
-    box-shadow:0 10px 26px rgba(0,0,0,.45);
-  }
-  .stat .num{
-    font-family:"Cinzel",serif;font-weight:700;font-size:1.9rem;line-height:1;
-    color:var(--blood-bright);text-shadow:0 0 16px rgba(229,56,59,.35);
-  }
-  .stat .label{
-    margin-top:6px;font-size:.82rem;letter-spacing:.14em;text-transform:uppercase;
-    color:var(--faint);font-family:"Cinzel",serif;font-weight:600;
-  }
-
-  /* ---------- status / progress ---------- */
-  .statusbar{
-    display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
-    margin-bottom:14px;color:var(--muted);font-size:.95rem;
-  }
-  .statusbar .msg{flex:1 1 260px}
-  .statusbar .msg.error{color:#ff8f8f}
-  .progress{
-    flex:1 1 100%;height:8px;border-radius:99px;overflow:hidden;
-    background:#2a0810;border:1px solid var(--line-soft);display:none;
-  }
-  .progress.on{display:block}
-  .progress > div{
-    height:100%;width:0%;
-    background:linear-gradient(90deg,var(--blood-deep),var(--blood-bright));
-    box-shadow:0 0 14px rgba(229,56,59,.7);
-    transition:width .25s ease;
-  }
-  button.refresh{
-    font-family:"Cinzel",serif;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
-    font-size:.78rem;color:#ffe9e4;cursor:pointer;
-    background:linear-gradient(180deg,var(--blood),var(--blood-deep));
-    border:1px solid #8f0f1a;border-radius:10px;padding:10px 18px;
-    box-shadow:0 6px 18px rgba(193,18,31,.35), inset 0 1px 0 rgba(255,255,255,.25);
-  }
-  button.refresh:hover:not(:disabled){filter:brightness(1.15)}
-  button.refresh:disabled{opacity:.5;cursor:wait}
-
-  /* ---------- controls ---------- */
-  .controls{
-    background:linear-gradient(160deg,rgba(43,10,21,.92),rgba(34,8,17,.92));
-    border:1px solid var(--line-soft);border-radius:var(--radius);
-    padding:16px;margin-bottom:18px;
-    box-shadow:0 12px 30px rgba(0,0,0,.5);
-  }
-  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
-  .chip{
-    font-family:"IBM Plex Mono",monospace;font-size:.82rem;cursor:pointer;
-    color:var(--muted);background:#1a050c;border:1px solid var(--line);
-    border-radius:99px;padding:7px 14px;
-  }
-  .chip:hover{color:var(--ink);border-color:var(--blood)}
-  .chip.active{
-    color:#fff;background:linear-gradient(180deg,var(--blood),var(--blood-deep));
-    border-color:var(--blood-bright);
-    box-shadow:0 0 16px rgba(229,56,59,.55);
-  }
-  .chip .count{opacity:.75;font-size:.78em}
-  .fields{
-    display:grid;gap:12px;
-    grid-template-columns:2fr 1fr 1fr 1.4fr auto;
-    align-items:end;
-  }
-  @media (max-width:900px){.fields{grid-template-columns:1fr 1fr}}
-  @media (max-width:520px){.fields{grid-template-columns:1fr}}
-  .field label{
-    display:block;font-family:"Cinzel",serif;font-weight:600;font-size:.7rem;
-    letter-spacing:.18em;text-transform:uppercase;color:var(--faint);margin-bottom:6px;
-  }
-  .field input[type="search"],.field input[type="number"],.field select{
-    width:100%;color:var(--ink);background:#17040b;
-    border:1px solid var(--line);border-radius:10px;padding:10px 12px;
-    font-family:"IBM Plex Mono",monospace;font-size:.9rem;outline:none;
-  }
-  .field input:focus,.field select:focus{
-    border-color:var(--blood-bright);box-shadow:0 0 0 3px rgba(229,56,59,.25);
-  }
-  .sortrow{display:flex;gap:8px}
-  .sortrow select{flex:1}
-  button.dir{
-    font-family:"IBM Plex Mono",monospace;font-size:.95rem;cursor:pointer;
-    color:#ffe9e4;background:#2b0a15;border:1px solid var(--line);
-    border-radius:10px;padding:0 14px;min-height:42px;
-  }
-  button.dir:hover{border-color:var(--blood-bright)}
-  .toggles{display:flex;flex-wrap:wrap;gap:18px;margin-top:14px;color:var(--muted);font-size:.95rem}
-  .toggles label{display:flex;gap:8px;align-items:center;cursor:pointer}
-  .toggles input{accent-color:var(--blood);width:17px;height:17px;cursor:pointer}
-
-  .showing{color:var(--faint);font-style:italic;margin:0 2px 12px}
-
-  /* ---------- repo cards ---------- */
-  .repos{display:grid;gap:12px}
-  .repo{
-    display:flex;gap:14px;
-    background:linear-gradient(160deg,rgba(43,10,21,.85),rgba(28,6,13,.92));
-    border:1px solid var(--line-soft);border-left:4px solid var(--blood-deep);
-    border-radius:var(--radius);padding:16px;
-    box-shadow:0 8px 22px rgba(0,0,0,.45);
-    min-width:0;
-  }
-  .repo:hover{border-left-color:var(--blood-bright)}
-  .repo img.avatar{
-    width:46px;height:46px;border-radius:50%;flex:0 0 auto;
-    border:2px solid var(--blood-deep);background:#2b0a15;
-  }
-  .repo .body{flex:1;min-width:0}
-  .repo .rank{
-    font-family:"Cinzel",serif;font-weight:700;color:var(--blood-bright);
-    font-size:.95rem;margin-right:8px;
-  }
-  .repo h2{
-    display:inline;font-family:"IBM Plex Mono",monospace;font-weight:600;
-    font-size:1.05rem;margin:0;word-break:break-all;
-  }
-  .repo h2 a{color:var(--ink);text-decoration:none}
-  .repo h2 a:hover{color:var(--blood-bright);text-decoration:underline}
-  .repo .desc{margin:7px 0 0;color:var(--muted);line-height:1.5;overflow-wrap:anywhere}
-  .badges{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
-  .badge{
-    font-family:"IBM Plex Mono",monospace;font-size:.74rem;
-    padding:3px 10px;border-radius:99px;border:1px solid var(--line);
-    color:var(--muted);background:rgba(120,0,0,.16);text-decoration:none;
-  }
-  a.badge:hover{color:#fff}
-  .badge.topic{color:var(--gold);border-color:#6b4423;background:rgba(217,160,91,.10)}
-  .badge.pkg{color:#ffd9d4;border-color:var(--blood);background:rgba(193,18,31,.28);
-    box-shadow:0 0 10px rgba(229,56,59,.30)}
-  .badge.ws{color:#ffb3ab;border-color:#8f0f1a;background:rgba(120,0,0,.35)}
-  .badge.flag{color:var(--faint);border-style:dashed}
-  .meta{
-    display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:11px;
-    font-family:"IBM Plex Mono",monospace;font-size:.82rem;color:var(--faint);
-  }
-  .meta b{color:var(--ink);font-weight:600}
-  .meta .star b{color:var(--blood-bright)}
-  .topics{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-  .topic-tag{
-    font-family:"IBM Plex Mono",monospace;font-size:.7rem;color:#e8a49b;
-    background:rgba(193,18,31,.10);border:1px solid var(--line-soft);
-    padding:2px 8px;border-radius:99px;
-  }
-  .empty{
-    text-align:center;color:var(--muted);font-style:italic;
-    border:1px dashed var(--line);border-radius:var(--radius);padding:44px 20px;
-  }
-
-  footer{
-    max-width:1180px;margin:0 auto;padding:0 16px 44px;
-    color:var(--faint);font-size:.9rem;line-height:1.6;
-  }
-  footer code{font-family:"IBM Plex Mono",monospace;font-size:.85em;color:#e8a49b}
+}
+*{box-sizing:border-box}
+html{overflow-x:hidden}
+body{
+  margin:0; overflow-x:hidden; color:var(--text);
+  background:linear-gradient(180deg,var(--bg2),var(--bg) 340px);
+  font-family:"Spectral",Georgia,serif; font-size:17px; line-height:1.45;
+}
+a{color:var(--blood); text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:"IBM Plex Mono",monospace; font-size:.88em}
+.wrap{max-width:1180px; margin:0 auto; padding:0 20px 56px}
+header{position:relative; padding:74px 0 22px}
+#splatter{position:absolute; inset:0; pointer-events:none; overflow:visible}
+.pool{
+  position:absolute; top:0; left:-20px; right:-20px; height:14px;
+  background:
+    radial-gradient(ellipse 90px 16px at 6% 0, var(--drip) 62%, transparent 63%),
+    radial-gradient(ellipse 140px 20px at 22% 0, var(--drip-dark) 60%, transparent 61%),
+    radial-gradient(ellipse 70px 13px at 38% 0, var(--drip) 62%, transparent 63%),
+    radial-gradient(ellipse 170px 22px at 55% 0, var(--drip) 58%, transparent 59%),
+    radial-gradient(ellipse 80px 15px at 71% 0, var(--drip-dark) 62%, transparent 63%),
+    radial-gradient(ellipse 130px 19px at 86% 0, var(--drip) 60%, transparent 61%),
+    radial-gradient(ellipse 90px 14px at 97% 0, var(--drip-dark) 62%, transparent 63%),
+    linear-gradient(180deg,var(--drip-dark),var(--drip) 70%,transparent);
+}
+.drip,.splat{position:absolute; top:0}
+.drip{transform:translateX(-50%)}
+.drip svg,.splat svg{display:block; overflow:visible}
+.head-row{position:relative; display:flex; justify-content:space-between; align-items:flex-start; gap:20px; flex-wrap:wrap}
+.kicker{
+  font-family:"Cinzel",serif; font-weight:700; letter-spacing:.22em; text-transform:uppercase;
+  font-size:12px; color:var(--blood); margin:0 0 6px;
+}
+h1{
+  font-family:"Cinzel",serif; font-weight:800; font-size:clamp(30px,5.2vw,52px);
+  line-height:1.08; margin:0; letter-spacing:.01em;
+}
+h1 .blood-word{
+  font-family:"Nosifer",cursive; font-weight:400; color:var(--blood-bright);
+  font-size:1.06em; letter-spacing:0; text-shadow:0 2px 0 var(--blood-deep);
+}
+.tagline{margin:10px 0 0; color:var(--muted); max-width:640px; font-size:17px}
+.head-side{text-align:right; padding-top:6px}
+#refreshBtn{
+  font-family:"Cinzel",serif; font-weight:700; letter-spacing:.08em; font-size:13px;
+  background:var(--blood); color:#fff5ea; border:1px solid var(--blood-deep);
+  border-radius:8px; padding:9px 18px; cursor:pointer; box-shadow:var(--shadow);
+}
+#refreshBtn:hover{background:var(--blood-bright)}
+#refreshBtn:disabled{opacity:.55; cursor:wait}
+#updatedLine{margin:8px 0 0; font-family:"IBM Plex Mono",monospace; font-size:12.5px; color:var(--muted)}
+.stats{
+  display:grid; grid-template-columns:repeat(4,1fr); margin:26px 0 0;
+  background:var(--surface); border:1px solid var(--border-strong); border-radius:12px;
+  overflow:hidden; box-shadow:var(--shadow);
+}
+.stat{padding:16px 18px 14px; border-left:1px solid var(--border)}
+.stat:first-child{border-left:none}
+.stat .num{font-family:"Cinzel",serif; font-weight:800; font-size:32px; line-height:1; color:var(--blood)}
+.stat .lbl{font-family:"Cinzel",serif; font-weight:700; font-size:12px; letter-spacing:.14em; text-transform:uppercase; margin-top:7px}
+.stat .sub{font-size:13.5px; color:var(--muted); margin-top:3px}
+.stat a{color:inherit}
+.stat a:hover .num{text-decoration:underline}
+.lang-pills{display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 4px}
+.lang-pill{
+  display:inline-flex; align-items:center; gap:7px; cursor:pointer;
+  font-family:"IBM Plex Mono",monospace; font-size:13px; color:var(--text);
+  background:var(--chip); border:1px solid var(--border); border-radius:999px; padding:5px 12px;
+}
+.lang-pill:hover{border-color:var(--border-strong)}
+.lang-pill.active{background:var(--chip-active); color:var(--chip-active-text); border-color:var(--blood-deep)}
+.lang-pill .cnt{color:var(--muted); font-size:12px}
+.lang-pill.active .cnt{color:var(--chip-active-text); opacity:.85}
+.dot{width:10px; height:10px; border-radius:50%; flex:none; display:inline-block}
+.controls{
+  position:sticky; top:0; z-index:20; margin:16px -20px 0; padding:14px 20px 12px;
+  background:color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--border);
+}
+.chips{display:flex; flex-wrap:wrap; gap:8px}
+.chip{
+  font-family:"Cinzel",serif; font-weight:700; font-size:12.5px; letter-spacing:.06em;
+  background:var(--chip); color:var(--text); border:1px solid var(--border-strong);
+  border-radius:999px; padding:7px 14px; cursor:pointer;
+}
+.chip .cnt{font-family:"IBM Plex Mono",monospace; font-weight:500; font-size:12px; color:var(--muted); margin-left:5px}
+.chip:hover{border-color:var(--blood)}
+.chip.active{background:var(--chip-active); color:var(--chip-active-text); border-color:var(--blood-deep);
+  box-shadow:0 0 0 1px var(--blood-deep), 0 2px 10px rgba(163,22,33,.35)}
+.chip.active .cnt{color:var(--chip-active-text); opacity:.85}
+.control-row{display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; margin-top:12px}
+.control-row label{font-family:"Cinzel",serif; font-size:11.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--muted)}
+select,input[type="search"]{
+  font-family:"IBM Plex Mono",monospace; font-size:13.5px; color:var(--text);
+  background:var(--surface); border:1px solid var(--border-strong); border-radius:8px; padding:7px 9px;
+}
+input[type="search"]{min-width:210px; flex:1 1 210px; max-width:340px}
+#dirBtn,.quick-btn{
+  font-family:"IBM Plex Mono",monospace; font-size:13px; cursor:pointer; color:var(--text);
+  background:var(--surface); border:1px solid var(--border-strong); border-radius:8px; padding:7px 11px;
+}
+#dirBtn:hover,.quick-btn:hover{border-color:var(--blood)}
+.quick-btn.active{background:var(--chip-active); color:var(--chip-active-text); border-color:var(--blood-deep)}
+.check{display:inline-flex; align-items:center; gap:6px; cursor:pointer; text-transform:none !important; letter-spacing:0 !important;
+  font-family:"Spectral",serif !important; font-size:15px !important; color:var(--text) !important}
+.check input{accent-color:var(--blood); width:16px; height:16px}
+#statusLine{margin:14px 0 0; font-family:"IBM Plex Mono",monospace; font-size:13px; color:var(--muted)}
+#progressLine{margin:6px 0 0; font-family:"IBM Plex Mono",monospace; font-size:13px; color:var(--blood); min-height:1em}
+.banner{
+  display:none; margin:16px 0 0; padding:13px 16px; border-radius:10px; font-size:15.5px;
+  background:var(--red-bg); border:1px solid var(--blood); color:var(--text);
+}
+.banner.show{display:block}
+#rows{margin-top:8px; border-top:1px solid var(--border)}
+.row{
+  display:grid; grid-template-columns:52px 1fr 190px; gap:6px 18px;
+  padding:16px 4px 15px; border-bottom:1px solid var(--border);
+}
+.row:hover{background:var(--surface2)}
+.rank{font-family:"Cinzel",serif; font-weight:800; font-size:21px; color:var(--blood); text-align:right; padding-top:1px}
+.repo-name{font-family:"IBM Plex Mono",monospace; font-size:16.5px; font-weight:600; word-break:break-word}
+.repo-name .owner{color:var(--muted); font-weight:400}
+.badges{display:inline-flex; flex-wrap:wrap; gap:6px; margin-left:10px; vertical-align:2px}
+.badge{
+  font-family:"IBM Plex Mono",monospace; font-size:11.5px; font-weight:600;
+  border-radius:999px; padding:2px 9px; border:1px solid transparent; white-space:nowrap;
+}
+.badge.topic{background:var(--red-bg); color:var(--blood); border-color:var(--blood)}
+.badge.pkg{background:var(--amber-bg); color:var(--amber); border-color:var(--amber)}
+.badge.ws{background:var(--violet-bg); color:var(--violet); border-color:var(--violet)}
+.badge.flag{background:transparent; color:var(--muted); border-color:var(--border-strong)}
+.desc{
+  margin:5px 0 0; color:var(--muted); font-size:15.5px;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+.meta{margin-top:7px; font-family:"IBM Plex Mono",monospace; font-size:12.5px; color:var(--muted);
+  display:flex; flex-wrap:wrap; gap:4px 16px; align-items:center}
+.meta .lang{display:inline-flex; align-items:center; gap:6px}
+.meta .fresh{color:var(--green); font-weight:600}
+.members{margin-top:6px; font-family:"IBM Plex Mono",monospace; font-size:12.5px; color:var(--violet); word-break:break-word}
+.manifest-links{margin-top:6px; font-family:"IBM Plex Mono",monospace; font-size:12.5px; display:flex; gap:16px; flex-wrap:wrap}
+.topics{margin-top:8px; display:flex; flex-wrap:wrap; gap:6px}
+.topic-chip{
+  font-family:"IBM Plex Mono",monospace; font-size:11.5px; cursor:pointer;
+  background:var(--surface); color:var(--muted); border:1px solid var(--border);
+  border-radius:999px; padding:2px 9px;
+}
+.topic-chip:hover{color:var(--blood); border-color:var(--blood)}
+.metrics{font-family:"IBM Plex Mono",monospace; font-size:13px; text-align:right; color:var(--muted);
+  display:grid; grid-template-columns:1fr 1fr; gap:3px 12px; align-content:start; padding-top:2px}
+.metrics b{color:var(--text); font-weight:600}
+.metrics .star b{color:var(--blood)}
+#moreWrap{text-align:center; margin:26px 0 0}
+#moreBtn{
+  font-family:"Cinzel",serif; font-weight:700; letter-spacing:.08em; font-size:13px; cursor:pointer;
+  background:var(--surface); color:var(--blood); border:1px solid var(--blood);
+  border-radius:8px; padding:11px 26px;
+}
+#moreBtn:hover{background:var(--red-bg)}
+.empty{text-align:center; padding:56px 20px; color:var(--muted)}
+.empty h2{font-family:"Cinzel",serif; color:var(--text); margin:0 0 8px}
+.empty button{
+  font-family:"Cinzel",serif; font-weight:700; font-size:13px; cursor:pointer; margin-top:14px;
+  background:var(--blood); color:#fff5ea; border:1px solid var(--blood-deep); border-radius:8px; padding:9px 20px;
+}
+footer{margin-top:44px; padding-top:20px; border-top:1px solid var(--border); color:var(--muted); font-size:14.5px}
+footer code{font-size:13px}
+@media (max-width:760px){
+  .stats{grid-template-columns:1fr 1fr}
+  .stat:nth-child(3){border-left:none}
+  .stat:nth-child(n+3){border-top:1px solid var(--border)}
+  .row{grid-template-columns:38px 1fr}
+  .metrics{grid-column:2; text-align:left; grid-template-columns:repeat(4,auto); justify-content:start}
+  .head-side{text-align:left}
+  input[type="search"]{max-width:none}
+}
 </style>
 </head>
 <body>
+<div class="wrap">
+  <header>
+    <div id="splatter" aria-hidden="true"><div class="pool"></div></div>
+    <div class="head-row">
+      <div>
+        <p class="kicker">GitHub · topic:blood · verified manifests</p>
+        <h1><span class="blood-word">Blood</span> repos, ranked your way</h1>
+        <p class="tagline">The <em>blood</em> topic is noisy. This dashboard cross-checks the tag
+        against reality: a repo only earns its manifest badge if <code>package.blood</code> or
+        <code>workspace.blood</code> actually sits in its root.</p>
+      </div>
+      <div class="head-side">
+        <button id="refreshBtn" type="button">↻ Refresh</button>
+        <p id="updatedLine">Not loaded yet</p>
+      </div>
+    </div>
+  </header>
 
-<header>
-  <!-- Blood dripping from the top edge: uneven pooled edge, narrow-necked
-       drips swelling into asymmetric teardrop bulbs, detached falling drops. -->
-  <svg class="drips" viewBox="0 0 1200 150" preserveAspectRatio="none" aria-hidden="true">
-    <defs>
-      <linearGradient id="bloodGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#8f0f1a"/>
-        <stop offset=".55" stop-color="#c1121f"/>
-        <stop offset="1" stop-color="#780000"/>
-      </linearGradient>
-    </defs>
-    <path fill="url(#bloodGrad)" d="M0,0 H1200 V14
-      C1160,20 1148,10 1118,17 C1096,22 1088,34 1078,52
-      C1072,63 1068,74 1062,74 C1056,74 1054,62 1052,48
-      C1049,28 1040,18 1010,15 C975,11 955,22 928,16
-      C905,11 896,26 888,44 C883,56 878,66 872,65
-      C866,64 865,50 862,36 C858,18 845,12 812,15
-      C778,18 760,9 726,14 C700,18 694,34 688,58
-      C684,74 679,88 672,88 C665,88 662,72 660,52
-      C657,28 648,16 618,14 C584,12 566,21 534,15
-      C508,10 500,24 493,42 C488,55 483,64 477,63
-      C471,62 470,48 467,34 C463,17 450,11 416,14
-      C382,17 362,8 330,13 C304,17 297,32 291,54
-      C287,70 282,82 275,82 C268,82 265,66 263,48
-      C260,26 250,15 220,13 C186,11 168,20 136,14
-      C110,9 102,22 95,40 C90,53 85,62 79,61
-      C73,60 72,46 69,32 C65,16 52,10 18,13
-      C10,14 4,13 0,12 Z"/>
-    <!-- detached falling drops (irregular teardrops, not circles) -->
-    <path fill="#c1121f" d="M672,104 C676,112 678,118 675,124 C672,130 664,130 662,123 C660,116 666,110 672,104 Z"/>
-    <path fill="#a30f1b" d="M275,98 C278,104 279,109 277,114 C275,119 268,119 267,113 C266,107 271,102 275,98 Z"/>
-    <path fill="#c1121f" d="M1062,90 C1065,96 1066,101 1064,106 C1062,111 1055,110 1054,105 C1053,99 1058,94 1062,90 Z"/>
-    <path fill="#8f0f1a" d="M477,79 C480,84 481,88 479,92 C477,96 471,96 470,91 C469,86 474,82 477,79 Z"/>
-    <!-- wet highlights on the longest drips -->
-    <path fill="rgba(255,180,170,.55)" d="M668,58 C667,68 666,78 668,84 C670,78 670,66 668,58 Z"/>
-    <path fill="rgba(255,180,170,.45)" d="M271,54 C270,62 270,72 272,78 C273,70 273,60 271,54 Z"/>
-    <path fill="rgba(255,180,170,.4)" d="M1058,52 C1057,58 1057,66 1059,70 C1060,63 1060,56 1058,52 Z"/>
-  </svg>
-
-  <!-- Amoeba splats with droplet-tipped streaks and satellite droplets -->
-  <svg class="splat left" viewBox="0 0 200 160" aria-hidden="true">
-    <path fill="#780000" opacity=".8" d="M96,28 C112,18 134,26 142,42 C158,40 172,54 166,70 C180,80 176,100 160,106 C162,124 144,136 128,128 C118,144 94,146 84,132 C66,140 48,128 52,110 C34,104 30,82 44,72 C36,54 52,38 68,44 C74,28 86,34 96,28 Z"/>
-    <path fill="#8f0f1a" opacity=".75" d="M104,52 C118,46 134,56 136,72 C146,82 140,100 126,104 C120,118 100,120 92,108 C76,110 64,94 72,82 C62,68 74,52 88,56 C92,48 98,56 104,52 Z"/>
-    <path fill="#780000" opacity=".7" d="M150,96 C164,104 178,116 186,132 C188,138 182,142 177,137 C166,124 156,112 148,102 Z"/>
-    <path fill="#780000" opacity=".65" d="M58,104 C46,116 34,124 20,130 C14,132 10,125 16,120 C30,112 44,104 54,96 Z"/>
-    <path fill="#a30f1b" opacity=".8" d="M186,138 C190,144 191,150 188,154 C185,158 178,156 178,150 C178,144 182,140 186,138 Z"/>
-    <path fill="#a30f1b" opacity=".7" d="M18,126 C21,131 22,136 19,139 C16,142 10,140 11,135 C12,130 15,127 18,126 Z"/>
-    <path fill="#8f0f1a" opacity=".6" d="M120,12 C123,17 124,21 122,25 C120,29 114,28 114,23 C114,18 117,14 120,12 Z"/>
-    <path fill="#8f0f1a" opacity=".55" d="M36,52 C39,57 39,61 37,64 C35,67 30,66 30,62 C30,57 33,54 36,52 Z"/>
-    <ellipse cx="98" cy="70" rx="16" ry="7" fill="rgba(255,170,160,.28)" transform="rotate(-18 98 70)"/>
-  </svg>
-  <svg class="splat right" viewBox="0 0 200 160" aria-hidden="true">
-    <path fill="#780000" opacity=".8" d="M96,28 C112,18 134,26 142,42 C158,40 172,54 166,70 C180,80 176,100 160,106 C162,124 144,136 128,128 C118,144 94,146 84,132 C66,140 48,128 52,110 C34,104 30,82 44,72 C36,54 52,38 68,44 C74,28 86,34 96,28 Z"/>
-    <path fill="#8f0f1a" opacity=".75" d="M104,52 C118,46 134,56 136,72 C146,82 140,100 126,104 C120,118 100,120 92,108 C76,110 64,94 72,82 C62,68 74,52 88,56 C92,48 98,56 104,52 Z"/>
-    <path fill="#780000" opacity=".7" d="M150,96 C164,104 178,116 186,132 C188,138 182,142 177,137 C166,124 156,112 148,102 Z"/>
-    <path fill="#a30f1b" opacity=".8" d="M186,138 C190,144 191,150 188,154 C185,158 178,156 178,150 C178,144 182,140 186,138 Z"/>
-    <path fill="#8f0f1a" opacity=".6" d="M120,12 C123,17 124,21 122,25 C120,29 114,28 114,23 C114,18 117,14 120,12 Z"/>
-    <ellipse cx="98" cy="70" rx="16" ry="7" fill="rgba(255,170,160,.28)" transform="rotate(-18 98 70)"/>
-  </svg>
-
-  <p class="kicker">The Blood Ecosystem on GitHub</p>
-  <h1>BLOOD</h1>
-  <p class="subtitle">Repos Dashboard</p>
-  <p class="tagline">
-    Every repo tagged <code>topic:blood</code>, cross-checked against reality:
-    a repo only earns its badge with a <code>package.blood</code> or
-    <code>workspace.blood</code> sitting in its root. No subdirectories, no tag noise.
-  </p>
-</header>
-
-<main>
-  <section class="stats" aria-label="Statistics">
-    <div class="stat"><div class="num" id="stat-gathered">—</div><div class="label">Repos gathered</div></div>
-    <div class="stat"><div class="num" id="stat-topic-total">—</div><div class="label">topic:blood on GitHub</div></div>
-    <div class="stat"><div class="num" id="stat-package">—</div><div class="label">Root package.blood</div></div>
-    <div class="stat"><div class="num" id="stat-workspace">—</div><div class="label">Root workspace.blood</div></div>
+  <section class="stats" aria-label="Headline numbers">
+    <div class="stat">
+      <a href="https://github.com/topics/blood" target="_blank" rel="noopener">
+        <div class="num" id="statTopicTotal">—</div>
+        <div class="lbl">topic:blood repos</div>
+      </a>
+      <div class="sub" id="statGathered">gathering…</div>
+    </div>
+    <div class="stat">
+      <div class="num" id="statPkg">—</div>
+      <div class="lbl">package.blood ✓</div>
+      <div class="sub">verified at repo root</div>
+    </div>
+    <div class="stat">
+      <div class="num" id="statWs">—</div>
+      <div class="lbl">workspace.blood ✓</div>
+      <div class="sub">verified at repo root</div>
+    </div>
+    <div class="stat">
+      <div class="num" id="statStored">—</div>
+      <div class="lbl">repos stored</div>
+      <div class="sub" id="statStarsView">— stars in view</div>
+    </div>
   </section>
 
-  <div class="statusbar">
-    <div class="msg" id="status" role="status">Warming up the blood supply…</div>
-    <button class="refresh" id="refresh" type="button">↻ Refresh</button>
-    <div class="progress" id="progress"><div id="progress-fill"></div></div>
+  <nav class="lang-pills" id="langPills" aria-label="Top languages"></nav>
+
+  <div class="controls">
+    <div class="chips" id="filterChips" role="group" aria-label="Repo set filter"></div>
+    <div class="control-row">
+      <label for="sortSelect">Sort</label>
+      <select id="sortSelect"></select>
+      <button id="dirBtn" type="button" title="Toggle sort direction">↓ desc</button>
+      <span id="quickSorts"></span>
+    </div>
+    <div class="control-row">
+      <input type="search" id="searchInput" placeholder="Search name, owner, description, topic, member…" aria-label="Search repos">
+      <label for="langSelect">Language</label>
+      <select id="langSelect"><option value="">All languages</option></select>
+      <label for="minStarsSelect">Min ★</label>
+      <select id="minStarsSelect">
+        <option value="0">any</option><option value="10">10+</option><option value="50">50+</option>
+        <option value="100">100+</option><option value="500">500+</option><option value="1000">1000+</option>
+      </select>
+      <label class="check"><input type="checkbox" id="hideForks"> Hide forks</label>
+      <label class="check"><input type="checkbox" id="hideArchived" checked> Hide archived</label>
+    </div>
+    <p id="statusLine">Loading…</p>
+    <p id="progressLine" aria-live="polite"></p>
   </div>
 
-  <section class="controls" aria-label="Filters and sorting">
-    <div class="chips" id="chips" role="group" aria-label="Set filter">
-      <button class="chip active" data-filter="all" type="button">All <span class="count" data-count="all"></span></button>
-      <button class="chip" data-filter="topic" type="button">topic:blood <span class="count" data-count="topic"></span></button>
-      <button class="chip" data-filter="package" type="button">package.blood <span class="count" data-count="package"></span></button>
-      <button class="chip" data-filter="workspace" type="button">workspace.blood <span class="count" data-count="workspace"></span></button>
-      <button class="chip" data-filter="both" type="button">Both manifests <span class="count" data-count="both"></span></button>
-    </div>
+  <div class="banner" id="banner" role="alert"></div>
+  <main id="rows"></main>
+  <div id="moreWrap"></div>
 
-    <div class="fields">
-      <div class="field">
-        <label for="search">Search</label>
-        <input id="search" type="search" placeholder="name, owner, description, topic…" autocomplete="off">
-      </div>
-      <div class="field">
-        <label for="language">Language</label>
-        <select id="language"><option value="">All languages</option></select>
-      </div>
-      <div class="field">
-        <label for="min-stars">Min stars</label>
-        <input id="min-stars" type="number" min="0" step="1" value="0">
-      </div>
-      <div class="field">
-        <label for="sort">Sort by</label>
-        <div class="sortrow">
-          <select id="sort">
-            <option value="stars">Stars</option>
-            <option value="forks">Forks</option>
-            <option value="watchers">Watchers</option>
-            <option value="issues">Open issues</option>
-            <option value="size">Size</option>
-            <option value="starsForks">Stars + forks</option>
-            <option value="pushed">Recently pushed</option>
-            <option value="updated">Recently updated</option>
-            <option value="created">Newest created</option>
-            <option value="name">Name</option>
-            <option value="owner">Owner</option>
-          </select>
-          <button class="dir" id="dir" type="button" title="Toggle sort direction" aria-label="Toggle sort direction">↓</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="toggles">
-      <label><input type="checkbox" id="hide-forks"> Hide forks</label>
-      <label><input type="checkbox" id="hide-archived"> Hide archived</label>
-    </div>
-  </section>
-
-  <p class="showing" id="showing"></p>
-  <section class="repos" id="repos" aria-label="Repositories"></section>
-</main>
-
-<footer>
-  <p>
-    Detection is <strong>root-only</strong>: each candidate repo is checked for
-    <code>package.blood</code> and <code>workspace.blood</code> in its root directory
-    (on its default branch) — manifests in subdirectories are deliberately not counted.
-    Candidates come from GitHub search: <code>topic:blood</code> by stars, forks, recent
-    updates and newest creation, plus <code>topic:blood-lang</code> and
-    <code>topic:blood-language</code>, merged and deduplicated.
-    Results are cached in your browser for 6 hours to respect GitHub's unauthenticated
-    search rate limit; hit Refresh to force a fresh pull.
-  </p>
-</footer>
-
+  <footer id="footer"></footer>
+</div>
 <script>
 "use strict";
+/* blood-repos — standalone port of the Muse Blood dashboard.
+   Everything runs in the visitor's browser against the public GitHub API. */
 
-/* ============================== config ============================== */
-
-const CACHE_KEY = "blood-repos-cache-v1";
-const CACHE_TTL_MS = 6 * 60 * 60 * 1000;      // 6 hours
-const SEARCH_GAP_MS = 1200;                   // unauthenticated search: 10 req/min
-const MANIFEST_CONCURRENCY = 8;
-const MANIFEST_RETRIES = 2;                   // extra attempts on non-404 failures
-
-const SEARCHES = [
-  { q: "topic:blood",          sort: "stars",   label: "topic:blood by stars" },
-  { q: "topic:blood",          sort: "forks",   label: "topic:blood by forks" },
-  { q: "topic:blood",          sort: "updated", label: "topic:blood by recent updates" },
-  { q: "topic:blood",          sort: "created", label: "topic:blood by newest" },
-  { q: "topic:blood-lang",     sort: "stars",   label: "topic:blood-lang by stars" },
-  { q: "topic:blood-language", sort: "stars",   label: "topic:blood-language by stars" }
-];
-
-/* ============================== state =============================== */
+const PACE_MS = (typeof window !== "undefined" && window.__PACE_MS != null) ? window.__PACE_MS : 1200;
+const CACHE_KEY = "blood-repos-cache-v2";
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const PAGE_SIZE = 60;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const $ = id => document.getElementById(id);
 
 const state = {
-  repos: [],
-  topicTotal: null,
-  fetchedAt: null,
-  filter: "all",
-  query: "",
-  language: "",
-  minStars: 0,
-  hideForks: false,
-  hideArchived: false,
-  sort: "stars",
-  dir: "desc",
-  loading: false
+  repos: [], totals: {}, fetchedAt: null,
+  filter: "all", sortKey: "stars", dir: "desc",
+  search: "", lang: "", minStars: 0,
+  hideForks: false, hideArchived: true,
+  visible: PAGE_SIZE, loading: false,
 };
 
-const el = (id) => document.getElementById(id);
-const els = {
-  status: el("status"),
-  progress: el("progress"),
-  progressFill: el("progress-fill"),
-  refresh: el("refresh"),
-  chips: el("chips"),
-  search: el("search"),
-  language: el("language"),
-  minStars: el("min-stars"),
-  sort: el("sort"),
-  dir: el("dir"),
-  hideForks: el("hide-forks"),
-  hideArchived: el("hide-archived"),
-  showing: el("showing"),
-  repos: el("repos"),
-  statGathered: el("stat-gathered"),
-  statTopicTotal: el("stat-topic-total"),
-  statPackage: el("stat-package"),
-  statWorkspace: el("stat-workspace")
+const FILTERS = [
+  { key: "all",        label: "All",             test: () => true },
+  { key: "topic",      label: "topic:blood",     test: r => r.inTopicBlood },
+  { key: "pkg",        label: "package.blood",   test: r => r.hasPackageBlood },
+  { key: "ws",         label: "workspace.blood", test: r => r.hasWorkspaceBlood },
+  { key: "topicPlus",  label: "topic + manifest", test: r => r.inTopicBlood && (r.hasPackageBlood || r.hasWorkspaceBlood) },
+];
+const SORTS = [
+  { key: "stars",       label: "Stars",            val: r => r.stars },
+  { key: "forks",       label: "Forks",            val: r => r.forks },
+  { key: "watchers",    label: "Watchers",         val: r => r.watchers },
+  { key: "issues",      label: "Open issues",      val: r => r.openIssues },
+  { key: "size",        label: "Size",             val: r => r.sizeKb },
+  { key: "starsForks",  label: "Stars + forks",    val: r => r.stars + r.forks },
+  { key: "pushed",      label: "Recently pushed",  val: r => Date.parse(r.pushedAt) || 0 },
+  { key: "updated",     label: "Recently updated", val: r => Date.parse(r.updatedAt) || 0 },
+  { key: "created",     label: "Newest created",   val: r => Date.parse(r.createdAt) || 0 },
+  { key: "name",        label: "Name",             val: r => r.name.toLowerCase(), text: true },
+  { key: "owner",       label: "Owner",            val: r => r.owner.toLowerCase(), text: true },
+];
+const QUICK_SORTS = [
+  { key: "stars", label: "★ Most stars" },
+  { key: "pushed", label: "Fresh pushes" },
+  { key: "created", label: "Newest" },
+  { key: "name", label: "A–Z" },
+];
+const LANG_COLORS = {
+  Blood:"#c1121f", Rust:"#dea584", Go:"#00add8", Python:"#3572a5", JavaScript:"#f1e05a",
+  TypeScript:"#3178c6", C:"#555555", "C++":"#f34b7d", "C#":"#178600", Java:"#b07219",
+  Kotlin:"#a97bff", Swift:"#f05138", Ruby:"#701516", Shell:"#89e051", HTML:"#e34c26",
+  CSS:"#663399", Zig:"#ec915c", Haskell:"#5e5086", Lua:"#2c2d72", PHP:"#4f5d95",
+  Dart:"#00b4ab", Elixir:"#6e4a7e", Erlang:"#b83998", OCaml:"#ef7a08", Nim:"#ffe953",
+  Crystal:"#000100", V:"#4f87c4", Odin:"#60a5fa", Jakt:"#f0c040", Vale:"#5b8def",
 };
-
-/* ============================== helpers ============================= */
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function esc(value) {
-  return String(value == null ? "" : value)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+function langColor(lang){
+  if (!lang) return "#999";
+  if (LANG_COLORS[lang]) return LANG_COLORS[lang];
+  let h = 0; for (const c of lang) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return "hsl(" + h + ",55%,48%)";
 }
-
-function fmtNum(n) {
-  if (n == null || Number.isNaN(n)) return "—";
-  return n.toLocaleString("en-US");
+function esc(s){
+  return String(s == null ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 }
-
-function fmtSize(kb) {
+const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+const full = new Intl.NumberFormat("en");
+function fmtSize(kb){
   if (kb == null) return "—";
-  if (kb < 1024) return kb + " KB";
+  if (kb < 1024) return full.format(kb) + " KB";
   return (kb / 1024).toFixed(1) + " MB";
 }
-
-function fmtDate(iso) {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+function relTime(iso){
+  const t = Date.parse(iso); if (!t) return "—";
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  if (s < 3600) return Math.max(1, Math.floor(s / 60)) + "m ago";
+  if (s < 86400) return Math.floor(s / 3600) + "h ago";
+  const d = Math.floor(s / 86400);
+  if (d < 30) return d + "d ago";
+  if (d < 365) return Math.floor(d / 30) + "mo ago";
+  return (d / 365).toFixed(1).replace(/\.0$/, "") + "y ago";
 }
+function fmtDate(iso){
+  const t = Date.parse(iso); if (!t) return "—";
+  return new Date(t).toISOString().slice(0, 10);
+}
+function isFresh(iso){ const t = Date.parse(iso); return !!t && (Date.now() - t) < 30 * 86400e3; }
 
-function timeAgo(iso) {
-  if (!iso) return "";
-  const then = new Date(iso).getTime();
-  if (Number.isNaN(then)) return "";
-  const secs = Math.max(0, (Date.now() - then) / 1000);
-  const units = [
-    [60, "second"], [60, "minute"], [24, "hour"],
-    [30.44, "day"], [12, "month"], [Infinity, "year"]
+/* ---------------- splatter (fixed-size drops, %-positioned) ---------------- */
+function dripSvg(w, h, detached){
+  const cx = w / 2, neck = Math.max(1.6, w * 0.14), bulbY = h - w * 0.52;
+  const drop = detached
+    ? `<path d="M ${cx} ${h - w * 1.15} C ${cx + w * 0.42} ${h - w * 0.72}, ${cx + w * 0.46} ${h - w * 0.34}, ${cx} ${h - w * 0.06} C ${cx - w * 0.46} ${h - w * 0.34}, ${cx - w * 0.42} ${h - w * 0.72}, ${cx} ${h - w * 1.15} Z" fill="var(--drip)"/>
+       <ellipse cx="${cx - w * 0.16}" cy="${h - w * 0.42}" rx="${w * 0.1}" ry="${w * 0.17}" fill="var(--drip-hi)"/>`
+    : "";
+  const mainH = detached ? h - w * 1.45 : h;
+  const mainBulbY = mainH - w * 0.5;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+    <path d="M ${cx - neck} 0 L ${cx - neck} ${mainBulbY - w * 0.55}
+      C ${cx - neck} ${mainBulbY - w * 0.1}, ${cx - w * 0.5} ${mainBulbY - w * 0.28}, ${cx - w * 0.48} ${mainBulbY + w * 0.05}
+      C ${cx - w * 0.44} ${mainH - w * 0.08}, ${cx - w * 0.18} ${mainH}, ${cx + w * 0.04} ${mainH}
+      C ${cx + w * 0.34} ${mainH}, ${cx + w * 0.5} ${mainBulbY + w * 0.3}, ${cx + w * 0.44} ${mainBulbY - w * 0.05}
+      C ${cx + w * 0.38} ${mainBulbY - w * 0.42}, ${cx + neck} ${mainBulbY - w * 0.6}, ${cx + neck} 0 Z"
+      fill="var(--drip)"/>
+    <path d="M ${cx - neck} 0 L ${cx - neck} ${mainBulbY - w * 0.4}
+      C ${cx - w * 0.3} ${mainBulbY - w * 0.2}, ${cx - w * 0.34} ${mainBulbY + w * 0.25}, ${cx - w * 0.1} ${mainH - w * 0.12}
+      L ${cx - w * 0.02} ${mainH - w * 0.12} C ${cx - w * 0.16} ${mainBulbY + w * 0.1}, ${cx} ${mainBulbY - w * 0.3}, ${cx} 0 Z"
+      fill="var(--drip-dark)" opacity=".55"/>
+    <ellipse cx="${cx - w * 0.18}" cy="${mainBulbY + w * 0.08}" rx="${w * 0.1}" ry="${w * 0.2}" fill="var(--drip-hi)"/>
+    ${drop}</svg>`;
+}
+function splatSvg(size, seed){
+  // amoeba blob: radii vary by seed, droplet-tipped streaks + satellite droplets
+  const cx = size / 2, cy = size / 2, pts = [];
+  for (let i = 0; i < 11; i++){
+    const a = (i / 11) * Math.PI * 2;
+    const r = size * (0.2 + 0.13 * Math.abs(Math.sin(seed * 3.7 + i * 2.3)));
+    pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.82]);
+  }
+  let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for (let i = 1; i <= pts.length; i++){
+    const p = pts[i % pts.length], prev = pts[(i - 1) % pts.length];
+    const mx = ((prev[0] + p[0]) / 2).toFixed(1), my = ((prev[1] + p[1]) / 2).toFixed(1);
+    d += ` Q ${prev[0].toFixed(1)} ${prev[1].toFixed(1)} ${mx} ${my}`;
+  }
+  d += " Z";
+  let sats = "";
+  for (let i = 0; i < 7; i++){
+    const a = seed + i * 0.95, dist = size * (0.36 + 0.05 * ((i * 37 + seed * 10) % 4));
+    const x = cx + Math.cos(a) * dist, y = cy + Math.sin(a) * dist * 0.8;
+    const r = Math.max(1.1, size * 0.045 - i * size * 0.004);
+    sats += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="var(--drip)"/>`;
+    if (i < 3) sats += `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--drip)" stroke-width="${(r * 0.9).toFixed(1)}" stroke-linecap="round" opacity=".8"/>`;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">
+    ${sats}<path d="${d}" fill="var(--drip)"/>
+    <ellipse cx="${cx - size * 0.09}" cy="${cy - size * 0.08}" rx="${size * 0.07}" ry="${size * 0.045}" fill="var(--drip-hi)"/>
+    <ellipse cx="${cx + size * 0.05}" cy="${cy + size * 0.07}" rx="${size * 0.13}" ry="${size * 0.09}" fill="var(--drip-dark)" opacity=".5"/></svg>`;
+}
+function buildSplatter(){
+  const host = $("splatter"); if (!host) return;
+  const drips = [ // left%, width, height, detached falling drop?
+    [3,16,64,0],[8.5,11,38,0],[14,20,96,1],[21,12,52,0],[27.5,9,30,0],[33,17,78,0],
+    [41,11,44,1],[47,22,110,0],[54,10,36,0],[60.5,15,70,0],[67,12,48,0],[73,19,92,1],
+    [80,10,34,0],[86,16,66,0],[92,12,50,0],[97,18,84,0],
   ];
-  let value = secs, unit = "second";
-  for (const [limit, name] of units) {
-    unit = name;
-    if (value < limit) break;
-    value /= limit;
-  }
-  value = Math.floor(value);
-  if (value <= 0) return "just now";
-  return value + " " + unit + (value === 1 ? "" : "s") + " ago";
+  let html = '<div class="pool"></div>';
+  for (const [left, w, h, det] of drips)
+    html += `<span class="drip" style="left:${left}%">${dripSvg(w, h, !!det)}</span>`;
+  html += `<span class="splat" style="left:1.5%;top:26px">${splatSvg(74, 2)}</span>`;
+  html += `<span class="splat" style="right:1%;top:20px">${splatSvg(88, 5)}</span>`;
+  html += `<span class="splat" style="left:44%;top:8px;opacity:.75">${splatSvg(46, 9)}</span>`;
+  host.innerHTML = html;
 }
 
-function setStatus(message, isError) {
-  els.status.textContent = message;
-  els.status.classList.toggle("error", Boolean(isError));
+/* ---------------- data gathering ---------------- */
+function searchQueries(){
+  const since = new Date(Date.now() - 180 * 86400e3).toISOString().slice(0, 10);
+  return [
+    { q: "topic:blood", sort: "stars",   source: "topic:blood", totalKey: "topicBlood" },
+    { q: "topic:blood", sort: "forks",   source: "topic:blood" },
+    { q: "topic:blood", sort: "updated", source: "topic:blood" },
+    { q: "topic:blood created:>=" + since, sort: "created", source: "topic:blood (new)" },
+    { q: '"package.blood" in:readme',   sort: "stars",   source: "readme:package.blood", totalKey: "readmeMentions" },
+    { q: '"package.blood" in:readme',   sort: "updated", source: "readme:package.blood" },
+    { q: '"workspace.blood" in:readme', sort: "stars",   source: "readme:workspace.blood", totalKey: "workspaceReadmeMentions" },
+    { q: '"workspace.blood" in:readme', sort: "updated", source: "readme:workspace.blood" },
+    { q: "topic:blood-lang",     sort: "stars", source: "topic:blood-lang", totalKey: "bloodLang" },
+    { q: "topic:blood-language", sort: "stars", source: "topic:blood-language", totalKey: "bloodLanguage" },
+  ];
 }
-
-function setProgress(done, total) {
-  if (!total) {
-    els.progress.classList.remove("on");
-    els.progressFill.style.width = "0%";
-    return;
-  }
-  els.progress.classList.add("on");
-  els.progressFill.style.width = Math.round((done / total) * 100) + "%";
+function rateLimitMessage(res){
+  const reset = res.headers && res.headers.get && res.headers.get("x-ratelimit-reset");
+  const retry = res.headers && res.headers.get && res.headers.get("retry-after");
+  let when = "";
+  if (reset) when = " Resets at " + new Date(Number(reset) * 1000).toLocaleTimeString() + ".";
+  else if (retry) when = " Retry in about " + retry + "s.";
+  return "GitHub search rate limit hit (unauthenticated: 10 searches/minute per IP)." + when;
 }
-
-/* ============================ GitHub fetch ========================== */
-
-async function searchRepos(search) {
-  const params = new URLSearchParams({
-    q: search.q, sort: search.sort, order: "desc", per_page: "100"
-  });
-  const res = await fetch("https://api.github.com/search/repositories?" + params, {
-    headers: { "Accept": "application/vnd.github+json" }
-  });
-  if (res.status === 403 || res.status === 429) {
-    const reset = res.headers.get("x-ratelimit-reset");
-    let when = "";
-    if (reset) {
-      const at = new Date(Number(reset) * 1000);
-      if (!Number.isNaN(at.getTime())) {
-        when = " It resets around " +
-          at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) + ".";
-      }
-    }
-    throw new Error(
-      "GitHub's unauthenticated search rate limit is exhausted (10 searches/minute)." +
-      when + " Wait a bit, then hit Refresh — cached data, if any, is still shown below."
-    );
+async function fetchSearch(query, attempt){
+  const url = "https://api.github.com/search/repositories?per_page=100&sort=" +
+    encodeURIComponent(query.sort) + "&order=desc&q=" + encodeURIComponent(query.q);
+  let res;
+  try {
+    res = await fetch(url, { headers: { "Accept": "application/vnd.github+json" } });
+  } catch (e) {
+    return { ok: false, error: "Network error reaching GitHub search." };
   }
-  if (!res.ok) {
-    throw new Error("GitHub search failed (" + res.status + ") for " + search.label + ".");
+  if (res.status === 403 || res.status === 429){
+    const msg = rateLimitMessage(res);
+    if (!attempt){ await sleep(Math.max(PACE_MS, 2000)); return fetchSearch(query, 1); }
+    return { ok: false, error: msg, rateLimited: true };
   }
-  return res.json();
+  if (!res.ok) return { ok: false, error: "GitHub search failed (" + res.status + ") for " + query.q };
+  const data = await res.json();
+  return { ok: true, total: data.total_count, items: data.items || [] };
 }
-
-function normalize(item, fromTopicBlood) {
+function normalize(item, source){
+  const topics = Array.isArray(item.topics) ? item.topics.slice(0, 10) : [];
   return {
-    fullName: item.full_name,
+    id: item.id,
     name: item.name,
-    owner: item.owner ? item.owner.login : "",
-    avatar: item.owner ? item.owner.avatar_url : "",
-    url: item.html_url,
-    description: item.description || "",
-    language: item.language || "",
+    owner: (item.owner && item.owner.login) || item.full_name.split("/")[0],
+    fullName: item.full_name,
+    htmlUrl: item.html_url,
+    description: (item.description || "").slice(0, 320),
+    language: item.language || null,
     stars: item.stargazers_count || 0,
     forks: item.forks_count || 0,
     watchers: item.watchers_count || 0,
-    issues: item.open_issues_count || 0,
-    size: item.size || 0,
-    pushedAt: item.pushed_at || "",
-    updatedAt: item.updated_at || "",
-    createdAt: item.created_at || "",
-    topics: Array.isArray(item.topics) ? item.topics : [],
-    fork: Boolean(item.fork),
-    archived: Boolean(item.archived),
-    defaultBranch: item.default_branch || "main",
-    topicBlood: Boolean(fromTopicBlood) ||
-      (Array.isArray(item.topics) && item.topics.includes("blood")),
-    hasPackage: false,
-    hasWorkspace: false
+    openIssues: item.open_issues_count || 0,
+    sizeKb: item.size != null ? item.size : null,
+    license: (item.license && (item.license.spdx_id || item.license.name)) || null,
+    topics,
+    inTopicBlood: topics.includes("blood"),
+    fork: !!item.fork, archived: !!item.archived,
+    createdAt: item.created_at, updatedAt: item.updated_at, pushedAt: item.pushed_at,
+    sources: [source],
+    hasPackageBlood: false, hasWorkspaceBlood: false, workspaceMembers: [],
   };
 }
-
-/* Root-only manifest check. 200 = present, 404 = absent, anything else
-   (throttling, network hiccup) is retried before giving up. */
-async function checkManifest(repo, filename) {
-  const url = "https://raw.githubusercontent.com/" + repo.fullName + "/" +
-    encodeURIComponent(repo.defaultBranch) + "/" + filename;
-  for (let attempt = 0; attempt <= MANIFEST_RETRIES; attempt++) {
-    try {
-      const res = await fetch(url, { method: "HEAD", cache: "no-store" });
-      if (res.status === 200) return true;
-      if (res.status === 404) return false;
-      // non-404 failure (e.g. CDN throttling): back off and retry
-    } catch (err) {
-      // network error: back off and retry
-    }
-    if (attempt < MANIFEST_RETRIES) await sleep(600 * (attempt + 1) + Math.random() * 400);
+function parseWorkspaceMembers(text){
+  const m = /members\s*[:=]\s*\[([\s\S]*?)\]/.exec(text || "");
+  if (!m) return [];
+  const out = [];
+  const re = /"([^"]+)"|'([^']+)'/g;
+  let g;
+  while ((g = re.exec(m[1])) && out.length < 80){
+    const v = (g[1] || g[2] || "").trim();
+    if (v && v.length <= 100 && /^[A-Za-z0-9._\-/*]+$/.test(v) && !out.includes(v)) out.push(v);
   }
-  return false;
+  return out;
 }
-
-async function verifyManifests(repos) {
-  let done = 0;
-  const queue = repos.slice();
-  async function worker() {
-    while (queue.length) {
-      const repo = queue.shift();
-      repo.hasPackage = await checkManifest(repo, "package.blood");
-      repo.hasWorkspace = await checkManifest(repo, "workspace.blood");
-      done++;
-      if (done % 10 === 0 || done === repos.length) {
-        setProgress(done, repos.length);
-        setStatus("Checking root manifests… " + done + " / " + repos.length + " repos");
-      }
-    }
-  }
-  const workers = [];
-  for (let i = 0; i < Math.min(MANIFEST_CONCURRENCY, repos.length); i++) {
-    workers.push(worker());
-  }
-  await Promise.all(workers);
-  setProgress(0, 0);
-}
-
-async function fetchAll() {
-  const byName = new Map();
-  let topicTotal = null;
-
-  for (let i = 0; i < SEARCHES.length; i++) {
-    const search = SEARCHES[i];
-    setStatus("Searching GitHub: " + search.label + " (" + (i + 1) + "/" + SEARCHES.length + ")…");
-    const data = await searchRepos(search);
-    if (search.q === "topic:blood" && topicTotal == null &&
-        typeof data.total_count === "number") {
-      topicTotal = data.total_count;
-    }
-    for (const item of data.items || []) {
-      const existing = byName.get(item.full_name);
-      if (existing) {
-        if (search.q === "topic:blood") existing.topicBlood = true;
-      } else {
-        byName.set(item.full_name, normalize(item, search.q === "topic:blood"));
-      }
-    }
-    if (i < SEARCHES.length - 1) await sleep(SEARCH_GAP_MS);
-  }
-
-  const repos = Array.from(byName.values());
-  setStatus("Gathered " + repos.length + " candidate repos. Checking root manifests…");
-  await verifyManifests(repos);
-  return { repos, topicTotal };
-}
-
-/* ============================== caching ============================= */
-
-function saveCache() {
+/* Root-only verification. Returns true / false / null (inconclusive). */
+async function checkManifest(fullName, file, wantBody, attempt){
+  const url = "https://raw.githubusercontent.com/" + fullName + "/HEAD/" + file;
+  let res;
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify({
-      fetchedAt: state.fetchedAt,
-      topicTotal: state.topicTotal,
-      repos: state.repos
-    }));
-  } catch (err) {
-    // storage full / unavailable: dashboard still works, just uncached
+    res = await fetch(url, { method: wantBody ? "GET" : "HEAD" });
+  } catch (e) {
+    if (!attempt || attempt < 2){ await sleep(400 * ((attempt || 0) + 1)); return checkManifest(fullName, file, wantBody, (attempt || 0) + 1); }
+    return null;
   }
+  if (res.status === 200){
+    if (!wantBody) return true;
+    try { return { ok: true, text: await res.text() }; } catch (e) { return { ok: true, text: "" }; }
+  }
+  if (res.status === 404) return false;
+  if (!attempt || attempt < 2){ await sleep(400 * ((attempt || 0) + 1)); return checkManifest(fullName, file, wantBody, (attempt || 0) + 1); }
+  return null;
+}
+async function verifyAll(repos, prevById, onProgress){
+  let idx = 0, done = 0;
+  async function worker(){
+    while (idx < repos.length){
+      const repo = repos[idx++];
+      const prev = prevById.get(repo.id);
+      const pkg = await checkManifest(repo.fullName, "package.blood", false);
+      repo.hasPackageBlood = pkg === null ? !!(prev && prev.hasPackageBlood) : pkg;
+      const ws = await checkManifest(repo.fullName, "workspace.blood", true);
+      if (ws === null){
+        repo.hasWorkspaceBlood = !!(prev && prev.hasWorkspaceBlood);
+        repo.workspaceMembers = (prev && prev.workspaceMembers) || [];
+      } else if (ws === false){
+        repo.hasWorkspaceBlood = false; repo.workspaceMembers = [];
+      } else {
+        repo.hasWorkspaceBlood = true;
+        repo.workspaceMembers = parseWorkspaceMembers(ws.text);
+      }
+      done++; if (onProgress) onProgress(done, repos.length);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(12, repos.length) }, worker));
+}
+async function gather(prevRepos, onProgress){
+  const queries = searchQueries();
+  const byId = new Map();
+  const totals = {};
+  const errors = [];
+  let succeeded = 0;
+  for (let i = 0; i < queries.length; i++){
+    if (i > 0) await sleep(PACE_MS);
+    if (onProgress) onProgress("Searching GitHub… " + (i + 1) + "/" + queries.length + " (" + queries[i].q + ")");
+    const r = await fetchSearch(queries[i]);
+    if (!r.ok){ errors.push(r.error); continue; }
+    succeeded++;
+    if (queries[i].totalKey && totals[queries[i].totalKey] == null) totals[queries[i].totalKey] = r.total;
+    for (const item of r.items){
+      const existing = byId.get(item.id);
+      if (existing){
+        if (!existing.sources.includes(queries[i].source)) existing.sources.push(queries[i].source);
+        if ((item.topics || []).includes("blood")) existing.inTopicBlood = true;
+      } else {
+        byId.set(item.id, normalize(item, queries[i].source));
+      }
+    }
+  }
+  if (!succeeded) return { ok: false, errors };
+  const candidates = [...byId.values()];
+  const prevById = new Map((prevRepos || []).map(r => [r.id, r]));
+  await verifyAll(candidates, prevById, (done, total) => {
+    if (onProgress) onProgress("Verifying root manifests… " + done + "/" + total);
+  });
+  const kept = candidates.filter(r => r.inTopicBlood || r.hasPackageBlood || r.hasWorkspaceBlood);
+  return { ok: true, repos: kept, totals, errors, gathered: candidates.length };
 }
 
-function loadCache() {
+/* ---------------- filtering / sorting ---------------- */
+function matchesSearch(r, q){
+  if (!q) return true;
+  const hay = [r.name, r.owner, r.fullName, r.description || "",
+    ...(r.topics || []), ...(r.workspaceMembers || [])].join(" ").toLowerCase();
+  return q.toLowerCase().split(/\s+/).every(term => hay.includes(term));
+}
+function filteredRepos(){
+  const f = FILTERS.find(x => x.key === state.filter) || FILTERS[0];
+  let list = state.repos.filter(r =>
+    f.test(r) &&
+    (!state.lang || r.language === state.lang) &&
+    r.stars >= state.minStars &&
+    (!state.hideForks || !r.fork) &&
+    (!state.hideArchived || !r.archived) &&
+    matchesSearch(r, state.search));
+  const sort = SORTS.find(s => s.key === state.sortKey) || SORTS[0];
+  const dirMul = state.dir === "asc" ? 1 : -1;
+  list.sort((a, b) => {
+    const va = sort.val(a), vb = sort.val(b);
+    let cmp = sort.text ? String(va).localeCompare(String(vb)) : (va - vb);
+    if (cmp === 0) cmp = b.stars - a.stars || a.fullName.localeCompare(b.fullName);
+    return cmp * dirMul;
+  });
+  return list;
+}
+function languageCounts(){
+  const counts = new Map();
+  for (const r of state.repos) if (r.language) counts.set(r.language, (counts.get(r.language) || 0) + 1);
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+/* ---------------- rendering ---------------- */
+function setBanner(msg){
+  const b = $("banner");
+  if (!msg){ b.className = "banner"; b.innerHTML = ""; return; }
+  b.className = "banner show"; b.innerHTML = esc(msg);
+}
+function renderStats(view){
+  const t = state.totals || {};
+  $("statTopicTotal").textContent = t.topicBlood != null ? full.format(t.topicBlood) : "—";
+  $("statGathered").textContent = full.format(state.repos.length) + " gathered here";
+  $("statPkg").textContent = full.format(state.repos.filter(r => r.hasPackageBlood).length);
+  $("statWs").textContent = full.format(state.repos.filter(r => r.hasWorkspaceBlood).length);
+  $("statStored").textContent = full.format(state.repos.length);
+  const stars = view.reduce((sum, r) => sum + r.stars, 0);
+  $("statStarsView").textContent = full.format(stars) + " stars in view";
+  $("updatedLine").textContent = state.fetchedAt
+    ? "Updated " + new Date(state.fetchedAt).toLocaleString()
+    : "Not loaded yet";
+}
+function renderChips(){
+  $("filterChips").innerHTML = FILTERS.map(f => {
+    const n = state.repos.filter(f.test).length;
+    return `<button type="button" class="chip${state.filter === f.key ? " active" : ""}" data-filter="${f.key}">${esc(f.label)}<span class="cnt">${full.format(n)}</span></button>`;
+  }).join("");
+}
+function renderLangPills(){
+  const top = languageCounts().slice(0, 8);
+  $("langPills").innerHTML = top.map(([lang, n]) =>
+    `<button type="button" class="lang-pill${state.lang === lang ? " active" : ""}" data-lang="${esc(lang)}">
+       <span class="dot" style="background:${langColor(lang)}"></span>${esc(lang)}<span class="cnt">${n}</span>
+     </button>`).join("");
+  const sel = $("langSelect");
+  const current = state.lang;
+  sel.innerHTML = '<option value="">All languages</option>' + languageCounts().map(([lang, n]) =>
+    `<option value="${esc(lang)}">${esc(lang)} (${n})</option>`).join("");
+  sel.value = current;
+}
+function rowHtml(r, rank){
+  const badges = [];
+  if (r.inTopicBlood) badges.push('<span class="badge topic">topic:blood</span>');
+  if (r.hasPackageBlood) badges.push('<span class="badge pkg">package.blood ✓</span>');
+  if (r.hasWorkspaceBlood) badges.push('<span class="badge ws">workspace.blood ✓</span>');
+  if (r.fork) badges.push('<span class="badge flag">fork</span>');
+  if (r.archived) badges.push('<span class="badge flag">archived</span>');
+  const manifestLinks = [];
+  if (r.hasPackageBlood)
+    manifestLinks.push(`<a href="${esc(r.htmlUrl)}/blob/HEAD/package.blood" target="_blank" rel="noopener">package.blood ↗</a>`);
+  if (r.hasWorkspaceBlood)
+    manifestLinks.push(`<a href="${esc(r.htmlUrl)}/blob/HEAD/workspace.blood" target="_blank" rel="noopener">workspace.blood ↗</a>`);
+  const members = (r.workspaceMembers && r.workspaceMembers.length)
+    ? `<div class="members">workspace members: ${r.workspaceMembers.map(esc).join(", ")}</div>` : "";
+  const topics = (r.topics || []).slice(0, 6).map(t =>
+    `<button type="button" class="topic-chip" data-topic="${esc(t)}">${esc(t)}</button>`).join("");
+  const lang = r.language
+    ? `<span class="lang"><span class="dot" style="background:${langColor(r.language)}"></span>${esc(r.language)}</span>` : "";
+  return `<article class="row">
+    <div class="rank">${rank}</div>
+    <div>
+      <span class="repo-name"><span class="owner">${esc(r.owner)} /</span>
+        <a href="${esc(r.htmlUrl)}" target="_blank" rel="noopener">${esc(r.name)}</a></span>
+      <span class="badges">${badges.join("")}</span>
+      ${r.description ? `<p class="desc">${esc(r.description)}</p>` : ""}
+      <div class="meta">
+        ${lang}
+        <span class="${isFresh(r.pushedAt) ? "fresh" : ""}">pushed ${relTime(r.pushedAt)}</span>
+        <span>created ${fmtDate(r.createdAt)}</span>
+        <span>${fmtSize(r.sizeKb)}</span>
+        ${r.license ? `<span>${esc(r.license)}</span>` : ""}
+      </div>
+      ${members}
+      ${manifestLinks.length ? `<div class="manifest-links">${manifestLinks.join("")}</div>` : ""}
+      ${topics ? `<div class="topics">${topics}</div>` : ""}
+    </div>
+    <div class="metrics">
+      <span class="star">★ <b>${compact.format(r.stars)}</b></span>
+      <span>⑂ <b>${compact.format(r.forks)}</b></span>
+      <span>◉ <b>${compact.format(r.watchers)}</b></span>
+      <span>issues <b>${compact.format(r.openIssues)}</b></span>
+    </div>
+  </article>`;
+}
+function renderFooter(){
+  const t = state.totals || {};
+  const num = v => v != null ? full.format(v) : "—";
+  $("footer").innerHTML = `
+    <p><strong>Sources.</strong> Candidates are gathered from GitHub search:
+    <code>topic:blood</code> (${num(t.topicBlood)} repos on GitHub) by stars, forks, recent updates
+    and newest in the last 180 days; <code>"package.blood" in:readme</code>
+    (${num(t.readmeMentions)} README mentions) and <code>"workspace.blood" in:readme</code>
+    (${num(t.workspaceReadmeMentions)} mentions) by stars and updates;
+    <code>topic:blood-lang</code> (${num(t.bloodLang)}) and <code>topic:blood-language</code>
+    (${num(t.bloodLanguage)}) by stars. Results are merged and deduplicated — a gathered set,
+    not every repo that exists.</p>
+    <p><strong>Root-only rule.</strong> A manifest badge is earned only by
+    <code>package.blood</code> and/or <code>workspace.blood</code> verified in the repo root.
+    Subdirectories are deliberately not checked; workspace members are listed for display and
+    search only. Repos are kept only if they carry the <code>blood</code> topic or a verified
+    root manifest.</p>
+    <p><strong>Cache &amp; rate limits.</strong> Everything runs in your browser with no token.
+    Results are cached locally for 6 hours; Refresh forces a new pull (10 paced searches plus
+    manifest checks). GitHub's unauthenticated search limit is 10/minute per IP — if it's hit,
+    you'll see a message here and the previous data stays on screen. Inconclusive manifest
+    checks keep their previous verdict instead of flipping to “no”.</p>`;
+}
+function render(){
+  const view = filteredRepos();
+  renderStats(view);
+  renderChips();
+  renderLangPills();
+  renderFooter();
+  $("statusLine").textContent = "Showing " + full.format(Math.min(state.visible, view.length)) +
+    " of " + full.format(view.length) + " matching · " + full.format(state.repos.length) + " stored";
+  $("dirBtn").textContent = state.dir === "asc" ? "↑ asc" : "↓ desc";
+  document.querySelectorAll(".quick-btn").forEach(b =>
+    b.classList.toggle("active", b.dataset.sort === state.sortKey));
+  const rowsEl = $("rows");
+  if (!state.repos.length && !state.loading){
+    rowsEl.innerHTML = `<div class="empty"><h2>No repos loaded</h2>
+      <p>GitHub couldn't be reached, or the rate limit is exhausted. Wait a minute and hit Refresh.</p></div>`;
+  } else if (!view.length){
+    rowsEl.innerHTML = `<div class="empty"><h2>Nothing matches</h2>
+      <p>No stored repo fits the current filter, search and toggles.</p>
+      <button type="button" id="clearFiltersBtn">Clear filters</button></div>`;
+    const btn = $("clearFiltersBtn");
+    if (btn) btn.addEventListener("click", clearFilters);
+  } else {
+    rowsEl.innerHTML = view.slice(0, state.visible).map((r, i) => rowHtml(r, i + 1)).join("");
+  }
+  $("moreWrap").innerHTML = view.length > state.visible
+    ? `<button type="button" id="moreBtn">Show ${PAGE_SIZE} more (${full.format(view.length - state.visible)} remaining)</button>` : "";
+  const more = $("moreBtn");
+  if (more) more.addEventListener("click", () => { state.visible += PAGE_SIZE; render(); });
+}
+function clearFilters(){
+  state.filter = "all"; state.search = ""; state.lang = ""; state.minStars = 0;
+  state.hideForks = false; state.hideArchived = true; state.visible = PAGE_SIZE;
+  $("searchInput").value = ""; $("langSelect").value = ""; $("minStarsSelect").value = "0";
+  $("hideForks").checked = false; $("hideArchived").checked = true;
+  render();
+}
+function resetVisible(){ state.visible = PAGE_SIZE; }
+
+/* ---------------- cache + refresh ---------------- */
+function readCache(){
   try {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw);
-    if (!data || !Array.isArray(data.repos) || !data.fetchedAt) return null;
+    if (!data || !Array.isArray(data.repos)) return null;
     return data;
-  } catch (err) {
-    return null;
-  }
+  } catch (e) { return null; }
 }
-
-async function refresh(force) {
+function writeCache(){
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({
+      fetchedAt: state.fetchedAt, totals: state.totals, repos: state.repos,
+    }));
+  } catch (e) { /* storage full/blocked: dashboard still works uncached */ }
+}
+async function refresh(force){
   if (state.loading) return;
-
-  const cached = loadCache();
-  if (!force && cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
-    state.repos = cached.repos;
-    state.topicTotal = cached.topicTotal;
-    state.fetchedAt = cached.fetchedAt;
-    setStatus("Showing cached data from " + timeAgo(new Date(cached.fetchedAt).toISOString()) +
-      " (" + fmtDate(new Date(cached.fetchedAt).toISOString()) + "). Hit Refresh for a fresh pull.");
-    renderAll();
+  const cache = readCache();
+  if (!force && cache && cache.fetchedAt && (Date.now() - cache.fetchedAt) < CACHE_TTL_MS){
+    state.repos = cache.repos; state.totals = cache.totals || {}; state.fetchedAt = cache.fetchedAt;
+    render();
     return;
   }
-
   state.loading = true;
-  els.refresh.disabled = true;
+  $("refreshBtn").disabled = true;
+  setBanner("");
+  const prevRepos = state.repos.length ? state.repos : (cache ? cache.repos : []);
   try {
-    const { repos, topicTotal } = await fetchAll();
-    state.repos = repos;
-    state.topicTotal = topicTotal;
-    state.fetchedAt = Date.now();
-    saveCache();
-    setStatus("Fresh data pulled just now. Cached for 6 hours — reloads won't burn GitHub's rate limit.");
-    renderAll();
-  } catch (err) {
-    if (cached) {
-      state.repos = cached.repos;
-      state.topicTotal = cached.topicTotal;
-      state.fetchedAt = cached.fetchedAt;
-      renderAll();
+    const result = await gather(prevRepos, msg => { $("progressLine").textContent = msg; });
+    if (!result.ok){
+      if (cache && cache.repos.length){
+        state.repos = cache.repos; state.totals = cache.totals || {}; state.fetchedAt = cache.fetchedAt;
+        setBanner("Refresh failed — showing the previous data. " + (result.errors[0] || ""));
+      } else {
+        setBanner("Couldn't load data from GitHub. " + (result.errors[0] || "Try again in a minute."));
+      }
+    } else {
+      state.repos = result.repos; state.totals = result.totals; state.fetchedAt = Date.now();
+      writeCache();
+      if (result.errors.length)
+        setBanner("Partial refresh: some searches failed (" + result.errors[0] +
+          ") — showing everything that did come back.");
     }
-    setStatus(err.message || "Something went wrong while talking to GitHub.", true);
+  } catch (e) {
+    setBanner("Refresh failed unexpectedly — previous data kept. " + (e && e.message ? e.message : ""));
   } finally {
     state.loading = false;
-    els.refresh.disabled = false;
-    setProgress(0, 0);
+    $("refreshBtn").disabled = false;
+    $("progressLine").textContent = "";
+    resetVisible();
+    render();
   }
 }
 
-/* ========================== filter + sort =========================== */
-
-function matchesFilter(repo) {
-  switch (state.filter) {
-    case "topic": return repo.topicBlood;
-    case "package": return repo.hasPackage;
-    case "workspace": return repo.hasWorkspace;
-    case "both": return repo.hasPackage && repo.hasWorkspace;
-    default: return true;
+/* ---------------- wiring ---------------- */
+function setSort(key){
+  const sort = SORTS.find(s => s.key === key);
+  if (!sort) return;
+  if (state.sortKey === key){
+    state.dir = state.dir === "asc" ? "desc" : "asc";
+  } else {
+    state.sortKey = key;
+    state.dir = sort.text ? "asc" : "desc";
   }
+  $("sortSelect").value = key;
+  resetVisible(); render();
 }
-
-function visibleRepos() {
-  const q = state.query.trim().toLowerCase();
-  const list = state.repos.filter((repo) => {
-    if (!matchesFilter(repo)) return false;
-    if (state.language && repo.language !== state.language) return false;
-    if (repo.stars < state.minStars) return false;
-    if (state.hideForks && repo.fork) return false;
-    if (state.hideArchived && repo.archived) return false;
-    if (q) {
-      const haystack = (repo.fullName + " " + repo.description + " " +
-        repo.language + " " + repo.topics.join(" ")).toLowerCase();
-      if (!haystack.includes(q)) return false;
-    }
-    return true;
+function init(){
+  buildSplatter();
+  $("sortSelect").innerHTML = SORTS.map(s =>
+    `<option value="${s.key}">${esc(s.label)}</option>`).join("");
+  $("sortSelect").value = state.sortKey;
+  $("quickSorts").innerHTML = QUICK_SORTS.map(q =>
+    `<button type="button" class="quick-btn" data-sort="${q.key}">${esc(q.label)}</button>`).join(" ");
+  $("refreshBtn").addEventListener("click", () => refresh(true));
+  $("filterChips").addEventListener("click", e => {
+    const btn = e.target.closest("[data-filter]"); if (!btn) return;
+    state.filter = btn.dataset.filter; resetVisible(); render();
   });
-
-  const key = {
-    stars: (r) => r.stars,
-    forks: (r) => r.forks,
-    watchers: (r) => r.watchers,
-    issues: (r) => r.issues,
-    size: (r) => r.size,
-    starsForks: (r) => r.stars + r.forks,
-    pushed: (r) => Date.parse(r.pushedAt) || 0,
-    updated: (r) => Date.parse(r.updatedAt) || 0,
-    created: (r) => Date.parse(r.createdAt) || 0,
-    name: (r) => r.name.toLowerCase(),
-    owner: (r) => r.owner.toLowerCase()
-  }[state.sort];
-
-  const sign = state.dir === "asc" ? 1 : -1;
-  list.sort((a, b) => {
-    const va = key(a), vb = key(b);
-    if (va < vb) return -1 * sign;
-    if (va > vb) return 1 * sign;
-    return b.stars - a.stars || a.fullName.localeCompare(b.fullName);
+  $("langPills").addEventListener("click", e => {
+    const btn = e.target.closest("[data-lang]"); if (!btn) return;
+    state.lang = state.lang === btn.dataset.lang ? "" : btn.dataset.lang;
+    resetVisible(); render();
   });
-  return list;
-}
-
-/* ============================== render ============================== */
-
-function renderStats() {
-  els.statGathered.textContent = fmtNum(state.repos.length);
-  els.statTopicTotal.textContent = fmtNum(state.topicTotal);
-  els.statPackage.textContent = fmtNum(state.repos.filter((r) => r.hasPackage).length);
-  els.statWorkspace.textContent = fmtNum(state.repos.filter((r) => r.hasWorkspace).length);
-
-  const counts = {
-    all: state.repos.length,
-    topic: state.repos.filter((r) => r.topicBlood).length,
-    package: state.repos.filter((r) => r.hasPackage).length,
-    workspace: state.repos.filter((r) => r.hasWorkspace).length,
-    both: state.repos.filter((r) => r.hasPackage && r.hasWorkspace).length
-  };
-  document.querySelectorAll("[data-count]").forEach((node) => {
-    node.textContent = "(" + fmtNum(counts[node.dataset.count]) + ")";
+  $("rows").addEventListener("click", e => {
+    const chip = e.target.closest("[data-topic]"); if (!chip) return;
+    state.search = chip.dataset.topic;
+    $("searchInput").value = state.search;
+    resetVisible(); render();
   });
+  $("sortSelect").addEventListener("change", e => setSort(e.target.value));
+  $("dirBtn").addEventListener("click", () => {
+    state.dir = state.dir === "asc" ? "desc" : "asc"; resetVisible(); render();
+  });
+  $("quickSorts").addEventListener("click", e => {
+    const btn = e.target.closest("[data-sort]"); if (!btn) return;
+    setSort(btn.dataset.sort);
+  });
+  $("searchInput").addEventListener("input", e => {
+    state.search = e.target.value; resetVisible(); render();
+  });
+  $("langSelect").addEventListener("change", e => {
+    state.lang = e.target.value; resetVisible(); render();
+  });
+  $("minStarsSelect").addEventListener("change", e => {
+    state.minStars = Number(e.target.value) || 0; resetVisible(); render();
+  });
+  $("hideForks").addEventListener("change", e => {
+    state.hideForks = e.target.checked; resetVisible(); render();
+  });
+  $("hideArchived").addEventListener("change", e => {
+    state.hideArchived = e.target.checked; resetVisible(); render();
+  });
+  render();
+  refresh(false);
 }
-
-function renderLanguages() {
-  const langs = Array.from(new Set(
-    state.repos.map((r) => r.language).filter(Boolean)
-  )).sort((a, b) => a.localeCompare(b));
-  const current = state.language;
-  els.language.innerHTML = '<option value="">All languages</option>' +
-    langs.map((lang) =>
-      '<option value="' + esc(lang) + '"' +
-      (lang === current ? " selected" : "") + ">" + esc(lang) + "</option>"
-    ).join("");
-  if (current && !langs.includes(current)) state.language = "";
+if (typeof document !== "undefined" && document.getElementById && document.getElementById("rows")){
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
 }
-
-function manifestUrl(repo, filename) {
-  return repo.url + "/blob/" + encodeURIComponent(repo.defaultBranch) + "/" + filename;
-}
-
-function repoCard(repo, index) {
-  const badges = [];
-  if (repo.topicBlood) badges.push('<span class="badge topic">topic:blood</span>');
-  if (repo.hasPackage) {
-    badges.push('<a class="badge pkg" href="' + esc(manifestUrl(repo, "package.blood")) +
-      '" target="_blank" rel="noopener">package.blood ✓</a>');
-  }
-  if (repo.hasWorkspace) {
-    badges.push('<a class="badge ws" href="' + esc(manifestUrl(repo, "workspace.blood")) +
-      '" target="_blank" rel="noopener">workspace.blood ✓</a>');
-  }
-  if (repo.fork) badges.push('<span class="badge flag">fork</span>');
-  if (repo.archived) badges.push('<span class="badge flag">archived</span>');
-
-  const topics = repo.topics.slice(0, 8).map((t) =>
-    '<span class="topic-tag">' + esc(t) + "</span>").join("");
-
-  return '<article class="repo">' +
-    (repo.avatar
-      ? '<img class="avatar" src="' + esc(repo.avatar) + '" alt="" loading="lazy" width="46" height="46">'
-      : "") +
-    '<div class="body">' +
-      '<span class="rank">#' + (index + 1) + "</span>" +
-      '<h2><a href="' + esc(repo.url) + '" target="_blank" rel="noopener">' +
-        esc(repo.fullName) + "</a></h2>" +
-      (repo.description ? '<p class="desc">' + esc(repo.description) + "</p>" : "") +
-      (badges.length ? '<div class="badges">' + badges.join("") + "</div>" : "") +
-      '<div class="meta">' +
-        (repo.language ? "<span>● " + esc(repo.language) + "</span>" : "") +
-        '<span class="star">★ <b>' + fmtNum(repo.stars) + "</b></span>" +
-        "<span>⑂ <b>" + fmtNum(repo.forks) + "</b> forks</span>" +
-        "<span>👁 <b>" + fmtNum(repo.watchers) + "</b> watchers</span>" +
-        "<span>◎ <b>" + fmtNum(repo.issues) + "</b> issues</span>" +
-        "<span>" + fmtSize(repo.size) + "</span>" +
-        "<span>pushed " + fmtDate(repo.pushedAt) +
-          (repo.pushedAt ? " (" + timeAgo(repo.pushedAt) + ")" : "") + "</span>" +
-        "<span>created " + fmtDate(repo.createdAt) + "</span>" +
-      "</div>" +
-      (topics ? '<div class="topics">' + topics + "</div>" : "") +
-    "</div></article>";
-}
-
-function renderList() {
-  const list = visibleRepos();
-  els.showing.textContent = state.repos.length
-    ? "Showing " + fmtNum(list.length) + " of " + fmtNum(state.repos.length) + " gathered repos."
-    : "";
-  els.repos.innerHTML = list.length
-    ? list.map(repoCard).join("")
-    : '<div class="empty">No repos match. The blood has run dry — loosen a filter.</div>';
-}
-
-function renderAll() {
-  renderStats();
-  renderLanguages();
-  renderList();
-}
-
-/* ============================== events ============================== */
-
-els.chips.addEventListener("click", (event) => {
-  const chip = event.target.closest("[data-filter]");
-  if (!chip) return;
-  state.filter = chip.dataset.filter;
-  els.chips.querySelectorAll(".chip").forEach((c) =>
-    c.classList.toggle("active", c === chip));
-  renderList();
-});
-
-els.search.addEventListener("input", () => {
-  state.query = els.search.value;
-  renderList();
-});
-
-els.language.addEventListener("change", () => {
-  state.language = els.language.value;
-  renderList();
-});
-
-els.minStars.addEventListener("input", () => {
-  const value = parseInt(els.minStars.value, 10);
-  state.minStars = Number.isNaN(value) || value < 0 ? 0 : value;
-  renderList();
-});
-
-els.sort.addEventListener("change", () => {
-  state.sort = els.sort.value;
-  // Name/owner read naturally A→Z; everything else biggest/newest first.
-  state.dir = (state.sort === "name" || state.sort === "owner") ? "asc" : "desc";
-  els.dir.textContent = state.dir === "asc" ? "↑" : "↓";
-  renderList();
-});
-
-els.dir.addEventListener("click", () => {
-  state.dir = state.dir === "asc" ? "desc" : "asc";
-  els.dir.textContent = state.dir === "asc" ? "↑" : "↓";
-  renderList();
-});
-
-els.hideForks.addEventListener("change", () => {
-  state.hideForks = els.hideForks.checked;
-  renderList();
-});
-
-els.hideArchived.addEventListener("change", () => {
-  state.hideArchived = els.hideArchived.checked;
-  renderList();
-});
-
-els.refresh.addEventListener("click", () => refresh(true));
-
-/* ================================ init ============================== */
-
-refresh(false);
+window.__blood = { state, filteredRepos, gather, parseWorkspaceMembers, refresh, FILTERS, SORTS };
 </script>
 </body>
 </html>
