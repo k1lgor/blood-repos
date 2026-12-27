@@ -1,6 +1,6 @@
 # Blood Repos 🩸 — Blood Language GitHub Dashboard & Package Index
 
-[![Live on Vercel](https://img.shields.io/badge/live-blood--repos.vercel.app-8f0f1d)](https://bloodrepos.dev/)
+[![Live on Vercel](https://img.shields.io/badge/live-bloodrepos.dev-8f0f1d)](https://bloodrepos.dev/)
 [![GitHub stars](https://img.shields.io/github/stars/k1lgor/blood-repos?style=flat&color=b3122a)](https://github.com/k1lgor/blood-repos/stargazers)
 [![Built with Vite + React + TypeScript](https://img.shields.io/badge/Vite%20%2B%20React%20%2B%20TypeScript-0c0406)](https://bloodrepos.dev/)
 
