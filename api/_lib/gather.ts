@@ -4,15 +4,17 @@ import type { Repo, Snapshot, Totals } from "../../src/lib/types.js";
  * Server-side gather.
  *
  * Discovery:
- *  - 10 repository searches (topic:blood x4 sorts, README manifest mentions
- *    x4, topic:blood-lang, topic:blood-language), top 100 each;
+ *  - 4 repository searches (README manifest mentions x4), top 100 each.
+ *    Topic search (topic:blood / blood-lang / blood-language) was dropped
+ *    2026-12-28: too noisy (medical, Build-engine and reverse-engineering
+ *    repos carrying the tag) and it cost 6 calls per refresh;
  *  - phrase repository searches, paginated by stars: `"to Blood"` (pool
  *    ~378, 4 pages covers it) and `"in Blood"` (pool ~2.5k, capped at
  *    4 pages — the stars slice is where verified repos surface; the
  *    updated slice mostly re-found noise and cost 10 calls), both
  *    `in:description`. Phrase searches run first so they are never the
  *    pages dropped when the search quota runs out;
- *  - search-call budget: at most 18 repository searches (10 original +
+ *  - search-call budget: at most 12 repository searches (4 README +
  *    4 + 4 phrase) and 8 code searches per refresh. The quotas differ:
  *    repository search allows 30/min authenticated, but code search is
  *    its own bucket at only 10/min authenticated. Production evidence
@@ -37,12 +39,12 @@ import type { Repo, Snapshot, Totals } from "../../src/lib/types.js";
  * manifests and .blood files. Sweep evidence and tree evidence are merged;
  * either one proves presence.
  *
- * Keep rule: blood topic OR root manifest OR subdirectory manifest OR
- * any .blood file. The "in Blood" / "to Blood" phrases are discovery
- * only — they never keep a repo on their own (medical/metaphor noise),
- * only via the evidence above; without a
+ * Keep rule (evidence only): root manifest OR subdirectory manifest OR
+ * any .blood file. The "in Blood" / "to Blood" phrases and README
+ * mentions are discovery only — they never keep a repo on their own
+ * (medical/metaphor noise), only via the evidence above; without a
  * token there is no tree/sweep evidence, so phrase-only candidates drop.
- * No star floor — a brand-new 0-star Blood repo matches on any signal.
+ * No star floor — a brand-new 0-star Blood repo matches on any evidence.
  */
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -54,19 +56,12 @@ interface SearchQuery {
   totalKey?: keyof Totals;
 }
 
-export function searchQueries(now = Date.now()): SearchQuery[] {
-  const since = new Date(now - 180 * 86400e3).toISOString().slice(0, 10);
+export function searchQueries(): SearchQuery[] {
   return [
-    { q: "topic:blood", sort: "stars", source: "topic:blood", totalKey: "topicBlood" },
-    { q: "topic:blood", sort: "forks", source: "topic:blood" },
-    { q: "topic:blood", sort: "updated", source: "topic:blood" },
-    { q: `topic:blood created:>=${since}`, sort: "created", source: "topic:blood (new)" },
     { q: '"package.blood" in:readme', sort: "stars", source: "readme:package.blood", totalKey: "readmeMentions" },
     { q: '"package.blood" in:readme', sort: "updated", source: "readme:package.blood" },
     { q: '"workspace.blood" in:readme', sort: "stars", source: "readme:workspace.blood", totalKey: "workspaceReadmeMentions" },
     { q: '"workspace.blood" in:readme', sort: "updated", source: "readme:workspace.blood" },
-    { q: "topic:blood-lang", sort: "stars", source: "topic:blood-lang", totalKey: "bloodLang" },
-    { q: "topic:blood-language", sort: "stars", source: "topic:blood-language", totalKey: "bloodLanguage" },
   ];
 }
 
@@ -155,7 +150,7 @@ export interface SweepQuery {
  * 30/min) with headroom for a retry. Production evidence (2026-12-28):
  * the previous 25-call plan 403-ed ~10 sweep pages every refresh.
  * Sweeps are discovery only — tree verification proves .blood evidence
- * for phrase/topic candidates regardless — so shallow sweeps plus
+ * for phrase/README candidates regardless — so shallow sweeps plus
  * rotation and carry-over lose little: partitions get 100 files per
  * slot and are covered over successive slots.
  */
@@ -303,7 +298,6 @@ export function normalize(item: any, source: string): Repo {
     sizeKb: item.size ?? null,
     license: item.license?.spdx_id ?? item.license?.name ?? null,
     topics,
-    inTopicBlood: topics.includes("blood"),
     fork: !!item.fork,
     archived: !!item.archived,
     createdAt: item.created_at,
@@ -400,7 +394,6 @@ export function applyEvidence(repo: Repo, ev: BloodEvidence): void {
  */
 export function isKept(r: Repo): boolean {
   return (
-    r.inTopicBlood ||
     r.hasPackageBlood ||
     r.hasWorkspaceBlood ||
     !!r.hasSubdirPackageBlood ||
@@ -532,10 +525,10 @@ export async function gather(
   now = Date.now(),
 ): Promise<Snapshot> {
   const hasToken = !!process.env.GITHUB_TOKEN;
-  // Pacers spread request starts; the call-count caps (18 repo / 8
+  // Pacers spread request starts; the call-count caps (12 repo / 8
   // code) are what keep a refresh inside the quotas (30/min repository
   // search, only 10/min code search). At 500ms the repo searches'
-  // starts span ~9s; code at 1800ms spans ~13s for 8 calls, running
+  // starts span ~6s; code at 1800ms spans ~13s for 8 calls, running
   // concurrently with the repo phase.
   const repoPacer = new Pacer(hasToken ? 500 : 1200);
   const codePacer = new Pacer(1800);
@@ -548,18 +541,17 @@ export async function gather(
     const existing = byId.get(item.id);
     if (existing) {
       if (!existing.sources.includes(source)) existing.sources.push(source);
-      if ((item.topics ?? []).includes("blood")) existing.inTopicBlood = true;
     } else {
       byId.set(item.id, normalize(item, source));
     }
   };
 
   // Phase 1: phrase searches in description, paginated by stars (see
-  // phraseSearchPlan for caps). These run BEFORE the original searches
+  // phraseSearchPlan for caps). These run BEFORE the README searches
   // so their pages are never the ones dropped when the 30/min search
   // quota runs out — in production the phrase pages were exactly what
   // 403-ed, losing blood-glass/blood-anything. "to Blood" / "in Blood"
-  // are discovery only and need tree/sweep/root/topic evidence to
+  // are discovery only and need tree/sweep/root-manifest evidence to
   // survive isKept.
   let phraseFailures = 0;
   const phase1 = Promise.all(
@@ -648,14 +640,13 @@ export async function gather(
     });
   }
 
-  // Phase 3: the original 10 repository searches (top 100 each), started
-  // only after phrase discovery has claimed its share of the search
-  // quota. They stay untrimmed: phrase caps alone bring the refresh to
-  // 18 repo-search calls, so there is no need to sacrifice the README
-  // mention / blood-lang slices. Code sweeps (phase 2, separate quota)
+  // Phase 3: the 4 README-mention repository searches (top 100 each),
+  // started only after phrase discovery has claimed its share of the
+  // search quota. Total repository searches per refresh: 12. Code
+  // sweeps (phase 2, separate quota)
   // have been running concurrently throughout.
   await phase1;
-  const phase3 = runPool(searchQueries(now), 4, async (query) => {
+  const phase3 = runPool(searchQueries(), 4, async (query) => {
     const r = await fetchSearch(query, repoPacer);
     if (!r.ok) {
       warnings.push(r.error);
@@ -746,6 +737,8 @@ export async function gather(
       const repo = byId.get(item.id);
       if (!repo) return;
       for (const s of prev.sources) {
+        // Drop legacy topic-search sources from pre-2026-12-28 snapshots.
+        if (s.startsWith("topic:")) continue;
         if (!repo.sources.includes(s)) repo.sources.push(s);
       }
       applyEvidence(repo, {
