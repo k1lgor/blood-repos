@@ -1,7 +1,7 @@
 import type { Repo } from "./types";
 
 export type FilterKey =
-  | "all" | "pkg" | "ws" | "code";
+  | "all" | "topic" | "pkg" | "ws" | "topicPlus" | "code";
 export type SortKey =
   | "stars" | "forks" | "watchers" | "issues" | "size" | "starsForks"
   | "pushed" | "updated" | "created" | "name" | "owner";
@@ -15,8 +15,14 @@ export interface FilterDef {
 
 export const FILTERS: FilterDef[] = [
   { key: "all", label: "All", test: () => true },
+  { key: "topic", label: "Blood topic", test: (r) => r.inTopicBlood },
   { key: "pkg", label: "Packages", test: (r) => r.hasPackageBlood },
   { key: "ws", label: "Workspaces", test: (r) => r.hasWorkspaceBlood },
+  {
+    key: "topicPlus",
+    label: "Topic + manifest",
+    test: (r) => r.inTopicBlood && (r.hasPackageBlood || r.hasWorkspaceBlood),
+  },
   {
     key: "code",
     label: "Blood code",

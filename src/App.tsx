@@ -18,7 +18,7 @@ import { fmtFull } from "./lib/format";
 const PAGE_SIZE = 60;
 
 const DEFAULT_OPTIONS: ViewOptions = {
-  filter: "code",
+  filter: "all",
   sortKey: "stars",
   dir: "desc",
   search: "",
@@ -176,7 +176,10 @@ export default function App() {
         <summary>How repositories are indexed</summary>
         {snapshot && (
           <p>
-            {fmtFull(repos.length)} repositories indexed — verified Blood code only.
+            {fmtFull(repos.length)} repositories indexed.{" "}
+            <a href="https://github.com/topics/blood" target="_blank" rel="noopener">
+              View the Blood topic on GitHub
+            </a>
           </p>
         )}
         <Footer totals={snapshot?.totals ?? {}} />

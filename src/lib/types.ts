@@ -13,6 +13,7 @@ export interface Repo {
   sizeKb: number | null;
   license: string | null;
   topics: string[];
+  inTopicBlood: boolean;
   fork: boolean;
   archived: boolean;
   createdAt: string;
@@ -31,6 +32,9 @@ export interface Repo {
 }
 
 export interface Totals {
+  topicBlood?: number;
+  bloodLang?: number;
+  bloodLanguage?: number;
   readmeMentions?: number;
   workspaceReadmeMentions?: number;
   toBlood?: number;
