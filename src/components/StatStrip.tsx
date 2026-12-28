@@ -1,38 +1,17 @@
-import type { Repo, Totals } from "../lib/types";
-import { fmtFull } from "../lib/format";
+import type { Repo } from "../lib/types";
+import { fmtCompact, fmtFull } from "../lib/format";
 
-interface Props {
-  repos: Repo[];
-  totals: Totals;
-  starsInView: number;
-}
-
-export default function StatStrip({ repos, totals, starsInView }: Props) {
-  const gatheredTopic = repos.filter((r) => r.inTopicBlood).length;
+export default function StatStrip({ repos }: { repos: Repo[] }) {
+  const packages = repos.filter((r) => r.hasPackageBlood).length;
+  const workspaces = repos.filter((r) => r.hasWorkspaceBlood).length;
+  const stars = repos.reduce((sum, r) => sum + r.stars, 0);
   return (
-    <section className="stats" aria-label="Headline numbers">
-      <div className="stat">
-        <div className="lbl">topic:blood on GitHub</div>
-        <a href="https://github.com/topics/blood" target="_blank" rel="noopener">
-          <div className="num">{totals.topicBlood != null ? fmtFull(totals.topicBlood) : "—"}</div>
-        </a>
-        <div className="sub">{fmtFull(gatheredTopic)} gathered here</div>
-      </div>
-      <div className="stat">
-        <div className="lbl">verified package.blood</div>
-        <div className="num">{fmtFull(repos.filter((r) => r.hasPackageBlood).length)}</div>
-        <div className="sub">verified at repo root</div>
-      </div>
-      <div className="stat">
-        <div className="lbl">verified workspace.blood</div>
-        <div className="num">{fmtFull(repos.filter((r) => r.hasWorkspaceBlood).length)}</div>
-        <div className="sub">verified at repo root</div>
-      </div>
-      <div className="stat">
-        <div className="lbl">repos in dashboard</div>
-        <div className="num">{fmtFull(repos.length)}</div>
-        <div className="sub">{fmtFull(starsInView)} ★ in current view</div>
-      </div>
-    </section>
+    <p className="stats">
+      <mark>{fmtFull(repos.length)} {repos.length === 1 ? "repo" : "repos"}</mark> on GitHub with{" "}
+      <mark title={fmtFull(stars)}>{fmtCompact(stars)} {stars === 1 ? "star" : "stars"}</mark>.<br />
+      Verified manifests for{" "}
+      <mark>{fmtFull(packages)} {packages === 1 ? "package" : "packages"}</mark> and{" "}
+      <mark>{fmtFull(workspaces)} {workspaces === 1 ? "workspace" : "workspaces"}</mark>.
+    </p>
   );
 }

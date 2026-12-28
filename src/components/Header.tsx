@@ -1,28 +1,35 @@
+import { RefreshCw } from "lucide-react";
+import { relTime } from "../lib/format";
+import type { Repo } from "../lib/types";
+import StatStrip from "./StatStrip";
+
 interface Props {
   asOf: string | null;
   loading: boolean;
   onRefresh: () => void;
+  repos: Repo[];
 }
 
-export default function Header({ asOf, loading, onRefresh }: Props) {
+export default function Header({ asOf, loading, onRefresh, repos }: Props) {
   return (
-    <section className="site-header">
-      <div className="head-row">
-        <div>
-          <p className="eyebrow">GITHUB · TOPIC:BLOOD + PACKAGE.BLOOD + WORKSPACE.BLOOD</p>
-          <h1>
-            <span className="blood-word">Blood</span> repos, ranked your way
-          </h1>
-        </div>
-        <div className="head-side">
-          <button type="button" className="refresh-btn" onClick={onRefresh} disabled={loading}>
-            {loading ? "Refreshing from GitHub…" : "↻ Refresh"}
-          </button>
-          <p className="updated-line">
-            {asOf ? `Updated ${new Date(asOf).toLocaleString()}` : "Not loaded yet"}
-          </p>
-        </div>
+    <header className="wrap">
+      <nav aria-label="Project links">
+        <a href="https://blood-lang.org/">blood-lang.org ↗</a>
+        <a href="https://github.com/k1lgor/blood-repos">github ↗</a>
+      </nav>
+      <h1>Blood Repos</h1>
+      {asOf && <StatStrip repos={repos} />}
+      <div className="update">
+        {asOf && (
+          <time dateTime={asOf} title={new Date(asOf).toLocaleString()}>
+            updated {relTime(asOf)}
+          </time>
+        )}
+        <button type="button" onClick={onRefresh} disabled={loading}>
+          <RefreshCw size={14} className={loading ? "spin" : ""} />
+          {loading ? "refreshing…" : "refresh"}
+        </button>
       </div>
-    </section>
+    </header>
   );
 }

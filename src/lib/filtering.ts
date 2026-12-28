@@ -14,12 +14,12 @@ export interface FilterDef {
 
 export const FILTERS: FilterDef[] = [
   { key: "all", label: "All", test: () => true },
-  { key: "topic", label: "topic:blood", test: (r) => r.inTopicBlood },
-  { key: "pkg", label: "package.blood", test: (r) => r.hasPackageBlood },
-  { key: "ws", label: "workspace.blood", test: (r) => r.hasWorkspaceBlood },
+  { key: "topic", label: "Blood topic", test: (r) => r.inTopicBlood },
+  { key: "pkg", label: "Packages", test: (r) => r.hasPackageBlood },
+  { key: "ws", label: "Workspaces", test: (r) => r.hasWorkspaceBlood },
   {
     key: "topicPlus",
-    label: "topic + manifest",
+    label: "Topic + manifest",
     test: (r) => r.inTopicBlood && (r.hasPackageBlood || r.hasWorkspaceBlood),
   },
 ];
@@ -46,10 +46,10 @@ export const SORTS: SortDef[] = [
 ];
 
 export const QUICK_SORTS: { key: SortKey; label: string }[] = [
-  { key: "stars", label: "Top starred" },
-  { key: "pushed", label: "Fresh pushes" },
+  { key: "stars", label: "Stars" },
+  { key: "pushed", label: "Pushed" },
   { key: "created", label: "Newest" },
-  { key: "forks", label: "Most forked" },
+  { key: "forks", label: "Forks" },
 ];
 
 export interface ViewOptions {
@@ -71,9 +71,9 @@ export function matchesSearch(r: Repo, q: string): boolean {
   return q.toLowerCase().split(/\s+/).every((term) => hay.includes(term));
 }
 
-export function filterAndSort(repos: Repo[], opts: ViewOptions): Repo[] {
+export function filterRepos(repos: Repo[], opts: ViewOptions): Repo[] {
   const f = FILTERS.find((x) => x.key === opts.filter) ?? FILTERS[0];
-  const list = repos.filter(
+  return repos.filter(
     (r) =>
       f.test(r) &&
       (!opts.lang || r.language === opts.lang) &&
@@ -82,6 +82,10 @@ export function filterAndSort(repos: Repo[], opts: ViewOptions): Repo[] {
       (!opts.hideArchived || !r.archived) &&
       matchesSearch(r, opts.search),
   );
+}
+
+export function filterAndSort(repos: Repo[], opts: ViewOptions): Repo[] {
+  const list = filterRepos(repos, opts);
   const sort = SORTS.find((s) => s.key === opts.sortKey) ?? SORTS[0];
   const dirMul = opts.dir === "asc" ? 1 : -1;
   list.sort((a, b) => {
