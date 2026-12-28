@@ -38,6 +38,8 @@ export interface Totals {
   readmeMentions?: number;
   workspaceReadmeMentions?: number;
   writtenInBlood?: number;
+  toBlood?: number;
+  inBlood?: number;
 }
 
 export interface Snapshot {

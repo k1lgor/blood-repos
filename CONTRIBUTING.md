@@ -20,8 +20,11 @@ index combines several — and treats them as signals, not proof:
   Blood counts, with no star minimum: brand-new 0-star projects match too.
 - **Blood code** — a `package.blood` / `workspace.blood` manifest in a
   subdirectory, or `.blood` files anywhere in the repo. Discovery uses
-  recency-limited code-search sweeps plus git-tree verification, so a
-  quiet older repo can still be missed until it is pushed to again.
+  code-search sweeps partitioned by common subdirectory names (GitHub caps
+  search at 1,000 results per query) plus git-tree verification.
+- **"In Blood" / "to Blood" phrases** — weaker description phrases that
+  only surface candidates; a repo still needs verified Blood code (or
+  another signal above) to get in, so medical/metaphor noise stays out.
 - **Blood tooling** — some genuine ecosystem projects contain no `.blood`
   files at all while their whole purpose is connected to the language —
   editors, converters, formatters, bindings, dashboards like this one.

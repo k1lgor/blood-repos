@@ -10,7 +10,9 @@
 [Blood programming language](https://github.com/topics/blood) ecosystem on GitHub.
 It discovers repositories through GitHub topic search (`topic:blood`, `topic:blood-lang`,
 `topic:blood-language`), README mentions of `package.blood` / `workspace.blood`,
-"written in Blood" descriptions, and code-search sweeps for manifests and `.blood`
+"written in Blood" descriptions, weaker "in Blood" / "to Blood" description phrases
+(kept only when verified Blood code backs them up), and code-search sweeps for
+manifests and `.blood`
 files anywhere in a repo, then cross-checks every candidate against reality: a repo
 only earns its manifest badge if a verified `package.blood` and/or `workspace.blood`
 manifest actually exists in the repository root. The `blood` topic alone is noisy —
@@ -27,8 +29,10 @@ verification signals are what separate real Blood projects from tag noise.
   question (see [How a repository ends up in the index](#how-a-repository-ends-up-in-the-index)).
 - **GitHub discovery** — server-side GitHub searches across `topic:blood`,
   `topic:blood-lang`, `topic:blood-language`, `package.blood` / `workspace.blood`
-  README mentions and `"written in Blood" in:description` (paginated, no star
-  minimum), plus code-search sweeps for subdirectory manifests and `.blood` files,
+  README mentions and `"written in Blood"` / `"to Blood"` / `"in Blood"`
+  `in:description` phrase searches (paginated, no star minimum; the weaker phrases
+  only discover candidates — verified Blood code decides), plus partitioned,
+  rotating code-search sweeps for subdirectory manifests and `.blood` files,
   merged and deduplicated.
 - **Rich sorting** — stars, forks, watchers, open issues, repository size, stars + forks,
   recently pushed, recently updated, newest created, name and owner, either direction,
@@ -78,11 +82,16 @@ vercel.json             Vite framework, function duration, daily cron refresh
 1. `GET /api/repos` gathers candidates server-side from GitHub searches:
    `topic:blood` (stars/forks/updated/newest-180d), `"package.blood" in:readme` and
    `"workspace.blood" in:readme` (stars/updated), `topic:blood-lang`,
-   `topic:blood-language`, and `"written in Blood" in:description` paginated by
-   stars and updates (up to 1,000 each) — plus, when `GITHUB_TOKEN` is set,
-   code-search recency sweeps (`filename:package.blood`, `filename:workspace.blood`,
-   `extension:blood`, most recently indexed first, up to 1,000 files each; GitHub
-   caps search results, so the sweeps are recency-limited, not a full census).
+   `topic:blood-language`, and phrase searches (`"written in Blood"`, `"to Blood"`,
+   `"in Blood"`, all `in:description`, paginated by stars/updates) — plus, when
+   `GITHUB_TOKEN` is set, code-search sweeps (`filename:package.blood`,
+   `filename:workspace.blood`, `extension:blood`, most recently indexed first).
+   GitHub caps every search at its first 1,000 results while the
+   `package.blood` pool alone is ~18k files, so manifest sweeps are also
+   partitioned by common subdirectory names (`path:app`, `path:examples`, …),
+   each partition getting its own 1,000-result window; partitions rotate per
+   6-hour slot within a bounded call budget, and previously found Blood-code
+   repos are carried over between rotations.
 2. Candidates are deduplicated by repo id, then verified: **root-only** checks for
    `package.blood` (HEAD) and `workspace.blood` (GET + workspace-member parsing) via
    `raw.githubusercontent.com`, and — with a token — a recursive git-tree check for
@@ -91,7 +100,9 @@ vercel.json             Vite framework, function duration, daily cron refresh
    it stays meaningful and unambiguous.
 3. Repos are kept on the strength of their signals — the `blood` topic, a verified
    root manifest, a "written in Blood" description, a subdirectory manifest, or any
-   `.blood` files. No star minimum: brand-new 0-star projects match too. No signal
+   `.blood` files. "In Blood" / "to Blood" phrases alone never keep a repo; they
+   surface candidates for the verification in step 2. No star minimum: brand-new
+   0-star projects match too. No signal
    is perfect on its own (see below).
 4. The snapshot is cached in memory per warm instance (6h TTL) and at the CDN via
    `Cache-Control: s-maxage=21600, stale-while-revalidate=86400`. A daily Vercel cron
@@ -151,9 +162,11 @@ which is why the verification exists alongside it. A repo also gets in by saying
 "written in Blood" in its description, by keeping a `package.blood` /
 `workspace.blood` manifest in a subdirectory, or by containing `.blood` files at
 all — with no star minimum, so newly created projects are not filtered out. The
-code-search sweeps behind the subdirectory/`.blood`-file signals are
-recency-limited (most recently indexed first), so a quiet older repo can still be
-missed until it is pushed to again.
+code-search sweeps behind the subdirectory/`.blood`-file signals work around
+GitHub's 1,000-result search cap with rotating subdirectory partitions, and
+"in Blood" / "to Blood" description phrases feed candidates into git-tree
+verification — but a quiet repo in an unusual directory layout can still be
+missed until a rotation or a push surfaces it.
 
 Some genuine ecosystem projects still fit no signal neatly: no `.blood` files at
 all while the project's whole purpose is connected to the language (editors,

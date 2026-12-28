@@ -14,10 +14,15 @@ export default function Footer({ totals }: { totals: Totals }) {
         mentions) by stars and updates; <code>topic:blood-lang</code> ({num(totals.bloodLang)})
         and <code>topic:blood-language</code> ({num(totals.bloodLanguage)}) by stars;{" "}
         <code>"written in Blood" in:description</code> ({num(totals.writtenInBlood)} repos)
-        paginated by stars and updates; plus code-search sweeps for{" "}
+        paginated by stars and updates, plus weaker{" "}
+        <code>"to Blood"</code> ({num(totals.toBlood)}) / <code>"in Blood"</code> (
+        {num(totals.inBlood)}) description phrases that only surface candidates for
+        verification; plus code-search sweeps for{" "}
         <code>package.blood</code> / <code>workspace.blood</code> manifests and{" "}
-        <code>.blood</code> files anywhere in a repo (most recently indexed first — a
-        recency sweep, not a full census). Results are merged and deduplicated — a
+        <code>.blood</code> files anywhere in a repo, partitioned by common
+        subdirectory names and rotating per refresh (GitHub caps search at 1,000
+        results per query, so no single sweep is a full census). Results are merged
+        and deduplicated — a
         gathered set, not every repo that exists.
       </p>
       <p>
@@ -28,6 +33,7 @@ export default function Footer({ totals }: { totals: Totals }) {
         helps discovery but is noisy — not every repo carrying it is Blood-related.
         Repos also get in by saying “written in Blood” in their description, by keeping
         a manifest in a subdirectory, or by containing <code>.blood</code> files at all
+        (“in Blood” / “to Blood” phrases alone don’t count — verified code decides)
         — no star minimum, so brand-new projects match too. Missing a Blood project,
         or seeing one that doesn’t belong? Open an issue on GitHub — curated additions
         and removals are considered case by case.
