@@ -34,6 +34,11 @@ export default function RepoRow({ repo: r, rank, onTopic }: Props) {
         <time dateTime={r.pushedAt} title={fmtDate(r.pushedAt)}>
           pushed {relTime(r.pushedAt)}
         </time>
+        {r.inTopicBlood && (
+          <button type="button" onClick={() => onTopic("blood")}>
+            topic:blood
+          </button>
+        )}
         {r.hasPackageBlood && (
           <a href={`${r.htmlUrl}/blob/HEAD/package.blood`} target="_blank" rel="noopener">
             package.blood ↗

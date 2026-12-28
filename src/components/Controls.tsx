@@ -46,7 +46,7 @@ export default function Controls({
   }
   const ascending = options.dir === "asc";
   const filtered =
-    options.filter !== "code" ||
+    options.filter !== "all" ||
     options.lang ||
     options.minStars > 0 ||
     options.hideForks ||
