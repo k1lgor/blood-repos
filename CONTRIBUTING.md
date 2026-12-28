@@ -16,8 +16,8 @@ index combines several — and treats them as signals, not proof:
 - **The `blood` topic** — useful for discovery, but noisy. Not every repo
   carrying the topic is actually Blood-related, which is exactly why the
   manifest verification exists alongside it.
-- **"Written in Blood"** — a description saying the project is written in
-  Blood counts, with no star minimum: brand-new 0-star projects match too.
+- **No star minimum** — brand-new 0-star projects match on any signal
+  above; stars never gate inclusion.
 - **Blood code** — a `package.blood` / `workspace.blood` manifest in a
   subdirectory, or `.blood` files anywhere in the repo. Discovery uses
   code-search sweeps partitioned by common subdirectory names (GitHub caps
@@ -31,9 +31,8 @@ index combines several — and treats them as signals, not proof:
   Those belong in the ecosystem too, even if they never earn a badge.
 
 So if a Blood project is missing from the index, first check the easy
-wins: the `blood` topic, a root or subdirectory manifest, `.blood` files,
-or "written in Blood" in the description get a repo picked up
-automatically on the next refresh. If it still doesn't fit — a tool with
+wins: the `blood` topic, a root or subdirectory manifest, or `.blood` files
+get a repo picked up automatically on the next refresh. If it still doesn't fit — a tool with
 no `.blood` files at all, or a quiet repo the recency sweeps haven't
 reached — open an issue explaining how it connects to Blood, and curated
 additions will be considered case by case. The same goes for a repo that

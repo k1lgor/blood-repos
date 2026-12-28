@@ -37,7 +37,6 @@ export interface Totals {
   bloodLanguage?: number;
   readmeMentions?: number;
   workspaceReadmeMentions?: number;
-  writtenInBlood?: number;
   toBlood?: number;
   inBlood?: number;
 }

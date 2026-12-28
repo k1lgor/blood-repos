@@ -10,7 +10,7 @@
 [Blood programming language](https://github.com/topics/blood) ecosystem on GitHub.
 It discovers repositories through GitHub topic search (`topic:blood`, `topic:blood-lang`,
 `topic:blood-language`), README mentions of `package.blood` / `workspace.blood`,
-"written in Blood" descriptions, weaker "in Blood" / "to Blood" description phrases
+"in Blood" / "to Blood" description phrases
 (kept only when verified Blood code backs them up), and code-search sweeps for
 manifests and `.blood`
 files anywhere in a repo, then cross-checks every candidate against reality: a repo
@@ -29,8 +29,8 @@ verification signals are what separate real Blood projects from tag noise.
   question (see [How a repository ends up in the index](#how-a-repository-ends-up-in-the-index)).
 - **GitHub discovery** — server-side GitHub searches across `topic:blood`,
   `topic:blood-lang`, `topic:blood-language`, `package.blood` / `workspace.blood`
-  README mentions and `"written in Blood"` / `"to Blood"` / `"in Blood"`
-  `in:description` phrase searches (paginated, no star minimum; the weaker phrases
+  README mentions and `"to Blood"` / `"in Blood"`
+  `in:description` phrase searches (paginated, no star minimum; the phrases
   only discover candidates — verified Blood code decides), plus partitioned,
   rotating code-search sweeps for subdirectory manifests and `.blood` files,
   merged and deduplicated.
@@ -38,7 +38,7 @@ verification signals are what separate real Blood projects from tag noise.
   recently pushed, recently updated, newest created, name and owner, either direction,
   plus one-click quick sorts (top starred, fresh pushes, newest, most forked).
 - **Filtering & search** — repo-set filters (all / topic:blood / package.blood /
-  workspace.blood / topic + manifest / written in Blood / Blood code), full-text search over name, description, topics and
+  workspace.blood / topic + manifest / Blood code), full-text search over name, description, topics and
   workspace members, language filter with counts, minimum-stars presets, hide
   forks/archived toggles.
 - **Responsive dashboard** — expandable repository details and a dark layout based on
@@ -82,8 +82,8 @@ vercel.json             Vite framework, function duration, daily cron refresh
 1. `GET /api/repos` gathers candidates server-side from GitHub searches:
    `topic:blood` (stars/forks/updated/newest-180d), `"package.blood" in:readme` and
    `"workspace.blood" in:readme` (stars/updated), `topic:blood-lang`,
-   `topic:blood-language`, and phrase searches (`"written in Blood"`, `"to Blood"`,
-   `"in Blood"`, all `in:description`, paginated by stars/updates) — plus, when
+   `topic:blood-language`, and phrase searches (`"to Blood"` / `"in Blood"`,
+   both `in:description`, paginated by stars/updates) — plus, when
    `GITHUB_TOKEN` is set, code-search sweeps (`filename:package.blood`,
    `filename:workspace.blood`, `extension:blood`, most recently indexed first).
    GitHub caps every search at its first 1,000 results while the
@@ -99,8 +99,7 @@ vercel.json             Vite framework, function duration, daily cron refresh
    repo hasn't been pushed to since). The manifest badge is root-only on purpose, so
    it stays meaningful and unambiguous.
 3. Repos are kept on the strength of their signals — the `blood` topic, a verified
-   root manifest, a "written in Blood" description, a subdirectory manifest, or any
-   `.blood` files. "In Blood" / "to Blood" phrases alone never keep a repo; they
+   root manifest, a subdirectory manifest, or any `.blood` files. "In Blood" / "to Blood" phrases alone never keep a repo; they
    surface candidates for the verification in step 2. No star minimum: brand-new
    0-star projects match too. No signal
    is perfect on its own (see below).
@@ -129,7 +128,7 @@ Other scripts: `npm run build`, `npm run preview`, `npm run typecheck`.
 Without a token, GitHub search allows 10 requests/minute per IP; with one, 30/minute.
 The token also enables the code-search sweeps and git-tree verification (code search
 requires authentication); without it those signals are skipped gracefully and the
-topic / root-manifest / "written in Blood" signals still apply.
+topic / root-manifest signals still apply.
 Create a fine-grained token with **no repository permissions** (public read only) and set:
 
 ```bash
@@ -158,8 +157,8 @@ combines several — and treats them as signals, not proof. A verified root
 `package.blood` and/or `workspace.blood` is the strongest signal and earns the
 manifest badge; that check is root-only on purpose. The `blood` topic is useful
 for discovery but noisy — not every repo carrying it is actually Blood-related,
-which is why the verification exists alongside it. A repo also gets in by saying
-"written in Blood" in its description, by keeping a `package.blood` /
+which is why the verification exists alongside it. A repo also gets in
+by keeping a `package.blood` /
 `workspace.blood` manifest in a subdirectory, or by containing `.blood` files at
 all — with no star minimum, so newly created projects are not filtered out. The
 code-search sweeps behind the subdirectory/`.blood`-file signals work around

@@ -49,7 +49,6 @@ export default function RepoRow({ repo: r, rank, onTopic }: Props) {
             workspace.blood ↗
           </a>
         )}
-        {r.sources.includes("written-in-blood") && <span>written in Blood</span>}
         {r.hasSubdirPackageBlood && <span>subdir package.blood</span>}
         {r.hasSubdirWorkspaceBlood && <span>subdir workspace.blood</span>}
         {(r.bloodFileCount ?? 0) > 0 && (

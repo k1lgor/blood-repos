@@ -6,9 +6,9 @@ import type { Repo, Snapshot, Totals } from "../../src/lib/types.js";
  * Discovery:
  *  - 10 repository searches (topic:blood x4 sorts, README manifest mentions
  *    x4, topic:blood-lang, topic:blood-language), top 100 each;
- *  - phrase repository searches, paginated: `"written in Blood"` (stars +
- *    updated), `"to Blood"` (stars) and `"in Blood"` (stars + updated), all
- *    `in:description`, up to 10 pages of 100 per sort;
+ *  - phrase repository searches, paginated: `"to Blood"` (stars) and
+ *    `"in Blood"` (stars + updated), both `in:description`, up to 10
+ *    pages of 100 per sort;
  *  - code-search recency sweeps (auth only): `filename:package.blood`,
  *    `filename:workspace.blood`, `extension:blood`, most-recently-indexed
  *    first. GitHub caps every search at its first 1,000 results, and the
@@ -28,10 +28,10 @@ import type { Repo, Snapshot, Totals } from "../../src/lib/types.js";
  * manifests and .blood files. Sweep evidence and tree evidence are merged;
  * either one proves presence.
  *
- * Keep rule: blood topic OR root manifest OR "written in Blood" description
- * OR subdirectory manifest OR any .blood file. The weaker "in Blood" /
- * "to Blood" phrases are discovery only — they never keep a repo on their
- * own (medical/metaphor noise), only via the evidence above; without a
+ * Keep rule: blood topic OR root manifest OR subdirectory manifest OR
+ * any .blood file. The "in Blood" / "to Blood" phrases are discovery
+ * only — they never keep a repo on their own (medical/metaphor noise),
+ * only via the evidence above; without a
  * token there is no tree/sweep evidence, so phrase-only candidates drop.
  * No star floor — a brand-new 0-star Blood repo matches on any signal.
  */
@@ -61,7 +61,6 @@ export function searchQueries(now = Date.now()): SearchQuery[] {
   ];
 }
 
-export const WRITTEN_IN_BLOOD_SOURCE = "written-in-blood";
 export const TO_BLOOD_SOURCE = "phrase:to-blood";
 export const IN_BLOOD_SOURCE = "phrase:in-blood";
 export const SUBDIR_MANIFEST_SOURCE = "subdir-manifest";
@@ -347,7 +346,6 @@ export function isKept(r: Repo): boolean {
     r.inTopicBlood ||
     r.hasPackageBlood ||
     r.hasWorkspaceBlood ||
-    r.sources.includes(WRITTEN_IN_BLOOD_SOURCE) ||
     !!r.hasSubdirPackageBlood ||
     !!r.hasSubdirWorkspaceBlood ||
     (r.bloodFileCount ?? 0) > 0
@@ -509,23 +507,17 @@ export async function gather(
     for (const item of r.items) addItem(item, query.source);
   });
 
-  // Phase 2: phrase searches in description, paginated. "written in
-  // Blood" keeps on its own; "to Blood" / "in Blood" are discovery only
-  // and need tree/sweep/root/topic evidence to survive isKept. Pools:
-  // written ~1.2k, to ~0.4k (stars slice covers all), in ~2.5k (stars +
-  // updated slices of 1,000; updated catches fresh 0-star repos).
+  // Phase 2: phrase searches in description, paginated. "to Blood" /
+  // "in Blood" are discovery only and need tree/sweep/root/topic
+  // evidence to survive isKept. Pools: to ~0.4k (stars slice covers
+  // all), in ~2.5k (stars + updated slices of 1,000; updated catches
+  // fresh 0-star repos).
   const phraseSearches: {
     q: string;
     sorts: string[];
     source: string;
     totalKey: keyof Totals;
   }[] = [
-    {
-      q: '"written in Blood" in:description',
-      sorts: ["stars", "updated"],
-      source: WRITTEN_IN_BLOOD_SOURCE,
-      totalKey: "writtenInBlood",
-    },
     {
       q: '"to Blood" in:description',
       sorts: ["stars"],

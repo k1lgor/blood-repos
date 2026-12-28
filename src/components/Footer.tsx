@@ -13,8 +13,6 @@ export default function Footer({ totals }: { totals: Totals }) {
         and <code>"workspace.blood" in:readme</code> ({num(totals.workspaceReadmeMentions)}{" "}
         mentions) by stars and updates; <code>topic:blood-lang</code> ({num(totals.bloodLang)})
         and <code>topic:blood-language</code> ({num(totals.bloodLanguage)}) by stars;{" "}
-        <code>"written in Blood" in:description</code> ({num(totals.writtenInBlood)} repos)
-        paginated by stars and updates, plus weaker{" "}
         <code>"to Blood"</code> ({num(totals.toBlood)}) / <code>"in Blood"</code> (
         {num(totals.inBlood)}) description phrases that only surface candidates for
         verification; plus code-search sweeps for{" "}
@@ -31,8 +29,8 @@ export default function Footer({ totals }: { totals: Totals }) {
         and/or <code>workspace.blood</code> is the strongest signal and earns the manifest
         badge (that check is root-only on purpose), while the <code>blood</code> topic
         helps discovery but is noisy — not every repo carrying it is Blood-related.
-        Repos also get in by saying “written in Blood” in their description, by keeping
-        a manifest in a subdirectory, or by containing <code>.blood</code> files at all
+        Repos also get in by keeping a manifest in a subdirectory, or by
+        containing <code>.blood</code> files at all
         (“in Blood” / “to Blood” phrases alone don’t count — verified code decides)
         — no star minimum, so brand-new projects match too. Missing a Blood project,
         or seeing one that doesn’t belong? Open an issue on GitHub — curated additions
