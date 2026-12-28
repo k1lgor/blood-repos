@@ -21,7 +21,9 @@ Blood packages and workspaces from tag noise.
 ## Features
 
 - **Verified Blood manifests** — root-only `package.blood` and `workspace.blood` checks
-  (subdirectories deliberately never count), with workspace members parsed for display.
+  earn a repo its manifest badge, with workspace members parsed for display. The badge
+  is deliberately strict; ecosystem projects without a root manifest are a separate
+  question (see [How a repository ends up in the index](#how-a-repository-ends-up-in-the-index)).
 - **GitHub topic discovery** — 10 server-side GitHub searches across `topic:blood`,
   `topic:blood-lang`, `topic:blood-language` and `package.blood` / `workspace.blood`
   README mentions, merged and deduplicated.
@@ -75,8 +77,10 @@ vercel.json             Vite framework, function duration, daily cron refresh
    `"workspace.blood" in:readme` (stars/updated), `topic:blood-lang`, `topic:blood-language`.
 2. Candidates are deduplicated by repo id, then verified: **root-only** checks for
    `package.blood` (HEAD) and `workspace.blood` (GET + workspace-member parsing) via
-   `raw.githubusercontent.com`. Subdirectories are deliberately not checked.
-3. Only repos with the `blood` topic or a verified root manifest are kept.
+   `raw.githubusercontent.com`. The manifest badge is root-only on purpose, so it
+   stays meaningful and unambiguous.
+3. Repos are kept on the strength of their signals — the `blood` topic and/or a
+   verified root manifest. Neither signal is perfect on its own (see below).
 4. The snapshot is cached in memory per warm instance (6h TTL) and at the CDN via
    `Cache-Control: s-maxage=21600, stale-while-revalidate=86400`. A daily Vercel cron
    hits `/api/repos?refresh=1`. Forced refreshes are rate-guarded to once per 5 minutes.
@@ -121,13 +125,30 @@ Note: the in-memory cache is per warm instance — cold starts regather (paced s
 plus manifest checks, roughly 15–30s without a token). CDN caching means most visitors
 never wait for that.
 
-## The root-only rule
+## How a repository ends up in the index
 
-A manifest badge is earned only by `package.blood` and/or `workspace.blood` verified in
-the repo root. Workspace members are parsed for display and search only; member
-subdirectories are never checked for manifests.
+There is no single perfect signal for "this is a Blood project", so the index
+combines several — and treats them as signals, not proof. A verified root
+`package.blood` and/or `workspace.blood` is the strongest signal and earns the
+manifest badge; that check is root-only on purpose. The `blood` topic is useful
+for discovery but noisy — not every repo carrying it is actually Blood-related,
+which is why the verification exists alongside it.
+
+Plenty of genuine ecosystem projects fit neither signal neatly: `.blood` files
+only in subdirectories, or no `.blood` files at all while the project's whole
+purpose is connected to the language (editors, converters, bindings, dashboards).
+Those belong in the ecosystem too, even without a manifest badge. If a Blood
+project is missing from the index — or a listed repo clearly isn't Blood-related —
+open an issue; curated additions and removals are considered case by case. See
+[CONTRIBUTING.md](CONTRIBUTING.md) for details.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) — including how repositories end up
+in the index, and what to do if a Blood project is missing from it.
 
 ## License
 
-No license file yet — all rights reserved by the author. The gathered repository data
-comes from the public GitHub API and belongs to its respective owners.
+[MIT](LICENSE) © k1lgor. The gathered repository data comes from the public
+GitHub API and belongs to its respective owners. Fonts are licensed separately
+under the OFL — see `public/fonts/`.

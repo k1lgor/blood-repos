@@ -16,11 +16,15 @@ export default function Footer({ totals }: { totals: Totals }) {
         are merged and deduplicated — a gathered set, not every repo that exists.
       </p>
       <p>
-        <strong>Root-only rule.</strong> A manifest badge is earned only by{" "}
-        <code>package.blood</code> and/or <code>workspace.blood</code> verified in the repo
-        root. Subdirectories are deliberately not checked; workspace members are listed for
-        display and search only. Repos are kept only if they carry the <code>blood</code> topic
-        or a verified root manifest.
+        <strong>How repos get in.</strong> No single signal proves a repo is a Blood
+        project, so the index combines them: a verified root <code>package.blood</code>{" "}
+        and/or <code>workspace.blood</code> is the strongest signal and earns the manifest
+        badge (that check is root-only on purpose), while the <code>blood</code> topic
+        helps discovery but is noisy — not every repo carrying it is Blood-related.
+        Genuine ecosystem projects can also fall outside both signals, with{" "}
+        <code>.blood</code> files only in subdirectories or no <code>.blood</code> files
+        at all. Missing a Blood project, or seeing one that doesn’t belong? Open an
+        issue on GitHub — curated additions and removals are considered case by case.
       </p>
       <p>
         <strong>Cache &amp; rate limits.</strong> Data is gathered by the{" "}

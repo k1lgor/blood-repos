@@ -41,5 +41,6 @@
     "github",
     "dashboard",
     "programming-language"
-  ]
+  ],
+  "license": "MIT"
 }
