@@ -6,9 +6,17 @@ import type { Repo, Snapshot, Totals } from "../../src/lib/types.js";
  * Discovery:
  *  - 10 repository searches (topic:blood x4 sorts, README manifest mentions
  *    x4, topic:blood-lang, topic:blood-language), top 100 each;
- *  - phrase repository searches, paginated: `"to Blood"` (stars) and
- *    `"in Blood"` (stars + updated), both `in:description`, up to 10
- *    pages of 100 per sort;
+ *  - phrase repository searches, paginated by stars: `"to Blood"` (pool
+ *    ~378, 4 pages covers it) and `"in Blood"` (pool ~2.5k, capped at
+ *    4 pages — the stars slice is where verified repos surface; the
+ *    updated slice mostly re-found noise and cost 10 calls), both
+ *    `in:description`. Phrase searches run first so they are never the
+ *    pages dropped when the search quota runs out;
+ *  - search-call budget: at most 18 repository searches (10 original +
+ *    4 + 4 phrase) and 25 code searches per refresh, inside GitHub's
+ *    30/min authenticated limits with headroom for retries. Production
+ *    evidence (2026-12-28) showed the previous ~34/~38 calls reliably
+ *    403-ing the last phrase/sweep pages every refresh;
  *  - code-search recency sweeps (auth only): `filename:package.blood`,
  *    `filename:workspace.blood`, `extension:blood`, most-recently-indexed
  *    first. GitHub caps every search at its first 1,000 results, and the
@@ -63,13 +71,49 @@ export function searchQueries(now = Date.now()): SearchQuery[] {
 
 export const TO_BLOOD_SOURCE = "phrase:to-blood";
 export const IN_BLOOD_SOURCE = "phrase:in-blood";
+
+export interface PhraseSearch {
+  q: string;
+  sort: string;
+  source: string;
+  totalKey: keyof Totals;
+  maxPages: number;
+}
+
+/**
+ * Phrase discovery plan. Page caps are the budget fix: "to Blood" pool
+ * is ~378 (4 pages = full coverage, blood-anything is page 1) and
+ * "in Blood" stars is capped at 4 pages (blood-glass is page 2; deeper
+ * pages are overwhelmingly 0-star medical/metaphor noise that tree
+ * verification then has to reject). The former "in Blood" updated slice
+ * (10 more calls) is dropped — it did not contain blood-glass.
+ */
+export function phraseSearchPlan(): PhraseSearch[] {
+  return [
+    {
+      q: '"to Blood" in:description',
+      sort: "stars",
+      source: TO_BLOOD_SOURCE,
+      totalKey: "toBlood",
+      maxPages: 4,
+    },
+    {
+      q: '"in Blood" in:description',
+      sort: "stars",
+      source: IN_BLOOD_SOURCE,
+      totalKey: "inBlood",
+      maxPages: 4,
+    },
+  ];
+}
+
 export const SUBDIR_MANIFEST_SOURCE = "subdir-manifest";
 export const BLOOD_FILES_SOURCE = "blood-files";
 
 /** Common subdirectory names used to partition manifest code searches. */
 export const PARTITION_DIRS = [
   "app", "apps", "examples", "example", "src", "packages", "crates", "lib",
-  "libs", "core", "cmd", "internal", "tools", "demo", "demos", "samples",
+  "libs", "core", "cmd", "internal", "tools", "demo", "demos",
   "tests", "benchmarks",
 ] as const;
 
@@ -98,26 +142,30 @@ export interface SweepQuery {
 
 /**
  * Code-search sweeps for one refresh. Call budget: unpartitioned
- * 6+4+4 pages plus 4 dirs x 2 manifests x up to 3 pages = at most 38
- * code-search calls (auth limit ~30/min, so pacing + one retry matters;
- * partial failures degrade to warnings, not a failed gather).
+ * 4+3+2 pages plus 4 dirs x 2 manifests x up to 2 pages = at most 25
+ * code-search calls, inside the 30/min authenticated limit with
+ * headroom for retries. (Previously 38 max, which reliably 403-ed the
+ * last sweep pages in production.) The path:samples partition was
+ * removed — pools of 13/1 files discover almost nothing. Rotation +
+ * carry-over semantics are unchanged; partitions just get 200 files
+ * per slot instead of 300, covered over successive slots.
  */
 export function sweepPlan(now = Date.now()): SweepQuery[] {
   const dirs = partitionDirsForSlot(Math.floor(now / SLOT_MS));
   const plan: SweepQuery[] = [
-    { q: "filename:package.blood", maxPages: 6, manifest: "package.blood" },
-    { q: "filename:workspace.blood", maxPages: 4, manifest: "workspace.blood" },
-    { q: "extension:blood", maxPages: 4 },
+    { q: "filename:package.blood", maxPages: 4, manifest: "package.blood" },
+    { q: "filename:workspace.blood", maxPages: 3, manifest: "workspace.blood" },
+    { q: "extension:blood", maxPages: 2 },
   ];
   for (const dir of dirs) {
     plan.push({
       q: `filename:package.blood path:${dir}`,
-      maxPages: 3,
+      maxPages: 2,
       manifest: "package.blood",
     });
     plan.push({
       q: `filename:workspace.blood path:${dir}`,
-      maxPages: 3,
+      maxPages: 2,
       manifest: "workspace.blood",
     });
   }
@@ -475,9 +523,13 @@ export async function gather(
   now = Date.now(),
 ): Promise<Snapshot> {
   const hasToken = !!process.env.GITHUB_TOKEN;
-  const repoPacer = new Pacer(hasToken ? 250 : 1200);
-  // Code search has a tighter rate limit than repository search.
-  const codePacer = new Pacer(600);
+  // Pacers spread request starts; the call-count caps (18 repo / 25
+  // code) are what keep a refresh inside the 30/min quotas. At 500ms
+  // the repo searches' starts span ~9s, code at 700ms spans ~17s,
+  // running concurrently — no slower than the previous 38-call sweep
+  // at 600ms (~23s span).
+  const repoPacer = new Pacer(hasToken ? 500 : 1200);
+  const codePacer = new Pacer(700);
   const byId = new Map<number, Repo>();
   const totals: Totals = {};
   const warnings: string[] = [];
@@ -493,71 +545,38 @@ export async function gather(
     }
   };
 
-  // Phase 1: the original 10 repository searches (top 100 each).
-  const phase1 = runPool(searchQueries(now), 4, async (query) => {
-    const r = await fetchSearch(query, repoPacer);
-    if (!r.ok) {
-      warnings.push(r.error);
-      return;
-    }
-    succeeded++;
-    if (query.totalKey && totals[query.totalKey] == null) {
-      totals[query.totalKey] = r.total;
-    }
-    for (const item of r.items) addItem(item, query.source);
-  });
-
-  // Phase 2: phrase searches in description, paginated. "to Blood" /
-  // "in Blood" are discovery only and need tree/sweep/root/topic
-  // evidence to survive isKept. Pools: to ~0.4k (stars slice covers
-  // all), in ~2.5k (stars + updated slices of 1,000; updated catches
-  // fresh 0-star repos).
-  const phraseSearches: {
-    q: string;
-    sorts: string[];
-    source: string;
-    totalKey: keyof Totals;
-  }[] = [
-    {
-      q: '"to Blood" in:description',
-      sorts: ["stars"],
-      source: TO_BLOOD_SOURCE,
-      totalKey: "toBlood",
-    },
-    {
-      q: '"in Blood" in:description',
-      sorts: ["stars", "updated"],
-      source: IN_BLOOD_SOURCE,
-      totalKey: "inBlood",
-    },
-  ];
+  // Phase 1: phrase searches in description, paginated by stars (see
+  // phraseSearchPlan for caps). These run BEFORE the original searches
+  // so their pages are never the ones dropped when the 30/min search
+  // quota runs out — in production the phrase pages were exactly what
+  // 403-ed, losing blood-glass/blood-anything. "to Blood" / "in Blood"
+  // are discovery only and need tree/sweep/root/topic evidence to
+  // survive isKept.
   let phraseFailures = 0;
-  const phase2 = Promise.all(
-    phraseSearches.flatMap((phrase) =>
-      phrase.sorts.map(async (sort) => {
-        for (let page = 1; page <= 10; page++) {
-          const r = await fetchSearch(
-            { q: phrase.q, sort, source: phrase.source },
-            repoPacer,
-            page,
-          );
-          if (!r.ok) {
-            phraseFailures++;
-            if (phraseFailures === 1) warnings.push(r.error);
-            break;
-          }
-          succeeded++;
-          if (totals[phrase.totalKey] == null) {
-            totals[phrase.totalKey] = r.total;
-          }
-          for (const item of r.items) addItem(item, phrase.source);
-          if (r.items.length < 100) break;
+  const phase1 = Promise.all(
+    phraseSearchPlan().map(async (phrase) => {
+      for (let page = 1; page <= phrase.maxPages; page++) {
+        const r = await fetchSearch(
+          { q: phrase.q, sort: phrase.sort, source: phrase.source },
+          repoPacer,
+          page,
+        );
+        if (!r.ok) {
+          phraseFailures++;
+          if (phraseFailures === 1) warnings.push(r.error);
+          break;
         }
-      }),
-    ),
+        succeeded++;
+        if (totals[phrase.totalKey] == null) {
+          totals[phrase.totalKey] = r.total;
+        }
+        for (const item of r.items) addItem(item, phrase.source);
+        if (r.items.length < 100) break;
+      }
+    }),
   );
 
-  // Phase 3: code-search sweeps for subdir manifests / .blood files —
+  // Phase 2: code-search sweeps for subdir manifests / .blood files —
   // unpartitioned recency sweeps plus this slot's path partitions (see
   // sweepPlan). Code search requires authentication; without a token this
   // phase (and tree verification) is skipped and the other signals apply.
@@ -565,14 +584,14 @@ export async function gather(
   // each governed by its own pacer.
   const sweepEvidence = new Map<string, BloodEvidence>();
   const sweepFullNames = new Map<string, string>(); // lowercase -> canonical
-  let phase3: Promise<void> = Promise.resolve();
+  let phase2: Promise<void> = Promise.resolve();
   if (!hasToken) {
     warnings.push(
       "GITHUB_TOKEN not set: skipping code-search sweeps and git-tree verification (subdir manifests / .blood files).",
     );
   } else {
     let sweepFailures = 0;
-    phase3 = Promise.all(
+    phase2 = Promise.all(
       sweepPlan(now).map(async (sweep) => {
         for (let page = 1; page <= sweep.maxPages; page++) {
           const r = await fetchCodeSearch(sweep.q, codePacer, page);
@@ -620,7 +639,27 @@ export async function gather(
     });
   }
 
-  await Promise.all([phase1, phase2, phase3]);
+  // Phase 3: the original 10 repository searches (top 100 each), started
+  // only after phrase discovery has claimed its share of the search
+  // quota. They stay untrimmed: phrase caps alone bring the refresh to
+  // 18 repo-search calls, so there is no need to sacrifice the README
+  // mention / blood-lang slices. Code sweeps (phase 2, separate quota)
+  // have been running concurrently throughout.
+  await phase1;
+  const phase3 = runPool(searchQueries(now), 4, async (query) => {
+    const r = await fetchSearch(query, repoPacer);
+    if (!r.ok) {
+      warnings.push(r.error);
+      return;
+    }
+    succeeded++;
+    if (query.totalKey && totals[query.totalKey] == null) {
+      totals[query.totalKey] = r.total;
+    }
+    for (const item of r.items) addItem(item, query.source);
+  });
+
+  await Promise.all([phase3, phase2]);
   if (phraseFailures > 1) {
     warnings.push(
       `Phrase searches: ${phraseFailures} page fetches failed; results may be partial.`,
