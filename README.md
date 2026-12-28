@@ -91,8 +91,9 @@ vercel.json             Vite framework, function duration, daily cron refresh
    partitioned by common subdirectory names (`path:app`, `path:examples`, …),
    each partition getting its own 1,000-result window; partitions rotate per
    6-hour slot within a bounded call budget (at most 18 repository searches
-   and 25 code searches per refresh, inside GitHub's 30/min authenticated
-   search limits), and previously found Blood-code repos are carried over
+   and 8 code searches per refresh — repository search allows 30/min
+   authenticated, but code search is its own bucket at only 10/min), and
+   previously found Blood-code repos are carried over
    between rotations.
 2. Candidates are deduplicated by repo id, then verified: **root-only** checks for
    `package.blood` (HEAD) and `workspace.blood` (GET + workspace-member parsing) via
@@ -127,7 +128,9 @@ Other scripts: `npm run build`, `npm run preview`, `npm run typecheck`.
 
 ### Optional: GITHUB_TOKEN
 
-Without a token, GitHub search allows 10 requests/minute per IP; with one, 30/minute.
+Without a token, GitHub repository search allows 10 requests/minute per IP; with
+one, 30/minute. Code search is a separate, tighter bucket: 10/minute even with a
+token, which is why the sweeps are budgeted to at most 8 calls per refresh.
 The token also enables the code-search sweeps and git-tree verification (code search
 requires authentication); without it those signals are skipped gracefully and the
 topic / root-manifest signals still apply.
