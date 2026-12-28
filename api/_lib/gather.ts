@@ -13,10 +13,11 @@ import type { Repo, Snapshot, Totals } from "../../src/lib/types.js";
  *    `in:description`. Phrase searches run first so they are never the
  *    pages dropped when the search quota runs out;
  *  - search-call budget: at most 18 repository searches (10 original +
- *    4 + 4 phrase) and 25 code searches per refresh, inside GitHub's
- *    30/min authenticated limits with headroom for retries. Production
- *    evidence (2026-12-28) showed the previous ~34/~38 calls reliably
- *    403-ing the last phrase/sweep pages every refresh;
+ *    4 + 4 phrase) and 8 code searches per refresh. The quotas differ:
+ *    repository search allows 30/min authenticated, but code search is
+ *    its own bucket at only 10/min authenticated. Production evidence
+ *    (2026-12-28) showed the previous 25 code-search calls reliably
+ *    403-ing ~10 sweep pages every refresh and collapsing the snapshot;
  *  - code-search recency sweeps (auth only): `filename:package.blood`,
  *    `filename:workspace.blood`, `extension:blood`, most-recently-indexed
  *    first. GitHub caps every search at its first 1,000 results, and the
@@ -117,8 +118,14 @@ export const PARTITION_DIRS = [
   "tests", "benchmarks",
 ] as const;
 
-/** Partitions swept per refresh; the rest rotate in on later 6h slots. */
-export const PARTITIONS_PER_REFRESH = 4;
+/**
+ * Partitions swept per refresh; the rest rotate in on later 6h slots.
+ * Only 2: code search allows just 10 requests/min authenticated, so
+ * partitions share a tight budget with the unpartitioned sweeps (see
+ * sweepPlan). Full rotation over all dirs takes ~9 slots (~2 days);
+ * carry-over keeps previously found repos in the meantime.
+ */
+export const PARTITIONS_PER_REFRESH = 2;
 export const SLOT_MS = 6 * 60 * 60 * 1000;
 
 /** Deterministic partition subset for a 6-hour slot; cycles all dirs. */
@@ -142,30 +149,32 @@ export interface SweepQuery {
 
 /**
  * Code-search sweeps for one refresh. Call budget: unpartitioned
- * 4+3+2 pages plus 4 dirs x 2 manifests x up to 2 pages = at most 25
- * code-search calls, inside the 30/min authenticated limit with
- * headroom for retries. (Previously 38 max, which reliably 403-ed the
- * last sweep pages in production.) The path:samples partition was
- * removed — pools of 13/1 files discover almost nothing. Rotation +
- * carry-over semantics are unchanged; partitions just get 200 files
- * per slot instead of 300, covered over successive slots.
+ * 2+1+1 pages plus 2 dirs x 2 manifests x 1 page = at most 8
+ * code-search calls, inside GitHub's 10/min authenticated code-search
+ * limit (a separate, much tighter bucket than repository search's
+ * 30/min) with headroom for a retry. Production evidence (2026-12-28):
+ * the previous 25-call plan 403-ed ~10 sweep pages every refresh.
+ * Sweeps are discovery only — tree verification proves .blood evidence
+ * for phrase/topic candidates regardless — so shallow sweeps plus
+ * rotation and carry-over lose little: partitions get 100 files per
+ * slot and are covered over successive slots.
  */
 export function sweepPlan(now = Date.now()): SweepQuery[] {
   const dirs = partitionDirsForSlot(Math.floor(now / SLOT_MS));
   const plan: SweepQuery[] = [
-    { q: "filename:package.blood", maxPages: 4, manifest: "package.blood" },
-    { q: "filename:workspace.blood", maxPages: 3, manifest: "workspace.blood" },
-    { q: "extension:blood", maxPages: 2 },
+    { q: "filename:package.blood", maxPages: 2, manifest: "package.blood" },
+    { q: "filename:workspace.blood", maxPages: 1, manifest: "workspace.blood" },
+    { q: "extension:blood", maxPages: 1 },
   ];
   for (const dir of dirs) {
     plan.push({
       q: `filename:package.blood path:${dir}`,
-      maxPages: 2,
+      maxPages: 1,
       manifest: "package.blood",
     });
     plan.push({
       q: `filename:workspace.blood path:${dir}`,
-      maxPages: 2,
+      maxPages: 1,
       manifest: "workspace.blood",
     });
   }
@@ -523,13 +532,13 @@ export async function gather(
   now = Date.now(),
 ): Promise<Snapshot> {
   const hasToken = !!process.env.GITHUB_TOKEN;
-  // Pacers spread request starts; the call-count caps (18 repo / 25
-  // code) are what keep a refresh inside the 30/min quotas. At 500ms
-  // the repo searches' starts span ~9s, code at 700ms spans ~17s,
-  // running concurrently — no slower than the previous 38-call sweep
-  // at 600ms (~23s span).
+  // Pacers spread request starts; the call-count caps (18 repo / 8
+  // code) are what keep a refresh inside the quotas (30/min repository
+  // search, only 10/min code search). At 500ms the repo searches'
+  // starts span ~9s; code at 1800ms spans ~13s for 8 calls, running
+  // concurrently with the repo phase.
   const repoPacer = new Pacer(hasToken ? 500 : 1200);
-  const codePacer = new Pacer(700);
+  const codePacer = new Pacer(1800);
   const byId = new Map<number, Repo>();
   const totals: Totals = {};
   const warnings: string[] = [];

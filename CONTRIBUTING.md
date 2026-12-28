@@ -56,8 +56,9 @@ gather can take 15–30 seconds; after that the snapshot is cached.
 
 ### Optional: GITHUB_TOKEN
 
-Without a token, GitHub search allows 10 requests/minute per IP; with one,
-30/minute. Create a fine-grained token with **no repository permissions**
+Without a token, GitHub repository search allows 10 requests/minute per IP;
+with one, 30/minute (code search stays at 10/minute even with a token).
+Create a fine-grained token with **no repository permissions**
 (public read only) and put it in `.env.local` (gitignored) — see
 `.env.example`. Never commit a token.
 
