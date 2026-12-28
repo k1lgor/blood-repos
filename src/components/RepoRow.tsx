@@ -49,6 +49,14 @@ export default function RepoRow({ repo: r, rank, onTopic }: Props) {
             workspace.blood ↗
           </a>
         )}
+        {r.hasSubdirPackageBlood && <span>subdir package.blood</span>}
+        {r.hasSubdirWorkspaceBlood && <span>subdir workspace.blood</span>}
+        {(r.bloodFileCount ?? 0) > 0 && (
+          <span>
+            {fmtFull(r.bloodFileCount ?? 0)} .blood{" "}
+            {r.bloodFileCount === 1 ? "file" : "files"}
+          </span>
+        )}
       </div>
       <details>
         <summary aria-label={`Details for ${r.fullName}`} title="Repository details">

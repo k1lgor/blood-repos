@@ -12,8 +12,16 @@ export default function Footer({ totals }: { totals: Totals }) {
         <code>"package.blood" in:readme</code> ({num(totals.readmeMentions)} README mentions)
         and <code>"workspace.blood" in:readme</code> ({num(totals.workspaceReadmeMentions)}{" "}
         mentions) by stars and updates; <code>topic:blood-lang</code> ({num(totals.bloodLang)})
-        and <code>topic:blood-language</code> ({num(totals.bloodLanguage)}) by stars. Results
-        are merged and deduplicated — a gathered set, not every repo that exists.
+        and <code>topic:blood-language</code> ({num(totals.bloodLanguage)}) by stars;{" "}
+        <code>"to Blood"</code> ({num(totals.toBlood)}) / <code>"in Blood"</code> (
+        {num(totals.inBlood)}) description phrases that only surface candidates for
+        verification; plus code-search sweeps for{" "}
+        <code>package.blood</code> / <code>workspace.blood</code> manifests and{" "}
+        <code>.blood</code> files anywhere in a repo, partitioned by common
+        subdirectory names and rotating per refresh (GitHub caps search at 1,000
+        results per query, so no single sweep is a full census). Results are merged
+        and deduplicated — a
+        gathered set, not every repo that exists.
       </p>
       <p>
         <strong>How repos get in.</strong> No single signal proves a repo is a Blood
@@ -21,10 +29,12 @@ export default function Footer({ totals }: { totals: Totals }) {
         and/or <code>workspace.blood</code> is the strongest signal and earns the manifest
         badge (that check is root-only on purpose), while the <code>blood</code> topic
         helps discovery but is noisy — not every repo carrying it is Blood-related.
-        Genuine ecosystem projects can also fall outside both signals, with{" "}
-        <code>.blood</code> files only in subdirectories or no <code>.blood</code> files
-        at all. Missing a Blood project, or seeing one that doesn’t belong? Open an
-        issue on GitHub — curated additions and removals are considered case by case.
+        Repos also get in by keeping a manifest in a subdirectory, or by
+        containing <code>.blood</code> files at all
+        (“in Blood” / “to Blood” phrases alone don’t count — verified code decides)
+        — no star minimum, so brand-new projects match too. Missing a Blood project,
+        or seeing one that doesn’t belong? Open an issue on GitHub — curated additions
+        and removals are considered case by case.
       </p>
       <p>
         <strong>Cache &amp; rate limits.</strong> Data is gathered by the{" "}

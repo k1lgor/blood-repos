@@ -9,12 +9,15 @@
 **Blood Repos** is a bloody-themed dashboard and index of the
 [Blood programming language](https://github.com/topics/blood) ecosystem on GitHub.
 It discovers repositories through GitHub topic search (`topic:blood`, `topic:blood-lang`,
-`topic:blood-language`) and README mentions of `package.blood` / `workspace.blood`, then
-cross-checks every candidate against reality: a repo only earns its manifest badge if a
-verified `package.blood` and/or `workspace.blood` manifest actually exists in the
-repository root. The `blood` topic alone is noisy — plenty of repos carry the tag without
-being Blood projects at all — so the root-manifest verification is what separates real
-Blood packages and workspaces from tag noise.
+`topic:blood-language`), README mentions of `package.blood` / `workspace.blood`,
+"in Blood" / "to Blood" description phrases
+(kept only when verified Blood code backs them up), and code-search sweeps for
+manifests and `.blood`
+files anywhere in a repo, then cross-checks every candidate against reality: a repo
+only earns its manifest badge if a verified `package.blood` and/or `workspace.blood`
+manifest actually exists in the repository root. The `blood` topic alone is noisy —
+plenty of repos carry the tag without being Blood projects at all — so the
+verification signals are what separate real Blood projects from tag noise.
 
 ![Blood Repos — Blood language GitHub dashboard](public/og.png)
 
@@ -24,14 +27,18 @@ Blood packages and workspaces from tag noise.
   earn a repo its manifest badge, with workspace members parsed for display. The badge
   is deliberately strict; ecosystem projects without a root manifest are a separate
   question (see [How a repository ends up in the index](#how-a-repository-ends-up-in-the-index)).
-- **GitHub topic discovery** — 10 server-side GitHub searches across `topic:blood`,
-  `topic:blood-lang`, `topic:blood-language` and `package.blood` / `workspace.blood`
-  README mentions, merged and deduplicated.
+- **GitHub discovery** — server-side GitHub searches across `topic:blood`,
+  `topic:blood-lang`, `topic:blood-language`, `package.blood` / `workspace.blood`
+  README mentions and `"to Blood"` / `"in Blood"`
+  `in:description` phrase searches (paginated, no star minimum; the phrases
+  only discover candidates — verified Blood code decides), plus partitioned,
+  rotating code-search sweeps for subdirectory manifests and `.blood` files,
+  merged and deduplicated.
 - **Rich sorting** — stars, forks, watchers, open issues, repository size, stars + forks,
   recently pushed, recently updated, newest created, name and owner, either direction,
   plus one-click quick sorts (top starred, fresh pushes, newest, most forked).
 - **Filtering & search** — repo-set filters (all / topic:blood / package.blood /
-  workspace.blood / topic + manifest), full-text search over name, description, topics and
+  workspace.blood / topic + manifest / Blood code), full-text search over name, description, topics and
   workspace members, language filter with counts, minimum-stars presets, hide
   forks/archived toggles.
 - **Responsive dashboard** — expandable repository details and a dark layout based on
@@ -72,15 +79,30 @@ vercel.json             Vite framework, function duration, daily cron refresh
 
 ### Data flow
 
-1. `GET /api/repos` gathers candidates server-side from 10 GitHub searches:
+1. `GET /api/repos` gathers candidates server-side from GitHub searches:
    `topic:blood` (stars/forks/updated/newest-180d), `"package.blood" in:readme` and
-   `"workspace.blood" in:readme` (stars/updated), `topic:blood-lang`, `topic:blood-language`.
+   `"workspace.blood" in:readme` (stars/updated), `topic:blood-lang`,
+   `topic:blood-language`, and phrase searches (`"to Blood"` / `"in Blood"`,
+   both `in:description`, paginated by stars/updates) — plus, when
+   `GITHUB_TOKEN` is set, code-search sweeps (`filename:package.blood`,
+   `filename:workspace.blood`, `extension:blood`, most recently indexed first).
+   GitHub caps every search at its first 1,000 results while the
+   `package.blood` pool alone is ~18k files, so manifest sweeps are also
+   partitioned by common subdirectory names (`path:app`, `path:examples`, …),
+   each partition getting its own 1,000-result window; partitions rotate per
+   6-hour slot within a bounded call budget, and previously found Blood-code
+   repos are carried over between rotations.
 2. Candidates are deduplicated by repo id, then verified: **root-only** checks for
    `package.blood` (HEAD) and `workspace.blood` (GET + workspace-member parsing) via
-   `raw.githubusercontent.com`. The manifest badge is root-only on purpose, so it
-   stays meaningful and unambiguous.
-3. Repos are kept on the strength of their signals — the `blood` topic and/or a
-   verified root manifest. Neither signal is perfect on its own (see below).
+   `raw.githubusercontent.com`, and — with a token — a recursive git-tree check for
+   subdirectory manifests and `.blood` files (previous verdicts are reused when a
+   repo hasn't been pushed to since). The manifest badge is root-only on purpose, so
+   it stays meaningful and unambiguous.
+3. Repos are kept on the strength of their signals — the `blood` topic, a verified
+   root manifest, a subdirectory manifest, or any `.blood` files. "In Blood" / "to Blood" phrases alone never keep a repo; they
+   surface candidates for the verification in step 2. No star minimum: brand-new
+   0-star projects match too. No signal
+   is perfect on its own (see below).
 4. The snapshot is cached in memory per warm instance (6h TTL) and at the CDN via
    `Cache-Control: s-maxage=21600, stale-while-revalidate=86400`. A daily Vercel cron
    hits `/api/repos?refresh=1`. Forced refreshes are rate-guarded to once per 5 minutes.
@@ -104,6 +126,9 @@ Other scripts: `npm run build`, `npm run preview`, `npm run typecheck`.
 ### Optional: GITHUB_TOKEN
 
 Without a token, GitHub search allows 10 requests/minute per IP; with one, 30/minute.
+The token also enables the code-search sweeps and git-tree verification (code search
+requires authentication); without it those signals are skipped gracefully and the
+topic / root-manifest signals still apply.
 Create a fine-grained token with **no repository permissions** (public read only) and set:
 
 ```bash
@@ -132,12 +157,20 @@ combines several — and treats them as signals, not proof. A verified root
 `package.blood` and/or `workspace.blood` is the strongest signal and earns the
 manifest badge; that check is root-only on purpose. The `blood` topic is useful
 for discovery but noisy — not every repo carrying it is actually Blood-related,
-which is why the verification exists alongside it.
+which is why the verification exists alongside it. A repo also gets in
+by keeping a `package.blood` /
+`workspace.blood` manifest in a subdirectory, or by containing `.blood` files at
+all — with no star minimum, so newly created projects are not filtered out. The
+code-search sweeps behind the subdirectory/`.blood`-file signals work around
+GitHub's 1,000-result search cap with rotating subdirectory partitions, and
+"in Blood" / "to Blood" description phrases feed candidates into git-tree
+verification — but a quiet repo in an unusual directory layout can still be
+missed until a rotation or a push surfaces it.
 
-Plenty of genuine ecosystem projects fit neither signal neatly: `.blood` files
-only in subdirectories, or no `.blood` files at all while the project's whole
-purpose is connected to the language (editors, converters, bindings, dashboards).
-Those belong in the ecosystem too, even without a manifest badge. If a Blood
+Some genuine ecosystem projects still fit no signal neatly: no `.blood` files at
+all while the project's whole purpose is connected to the language (editors,
+converters, bindings, dashboards). Those belong in the ecosystem too, even
+without a manifest badge. If a Blood
 project is missing from the index — or a listed repo clearly isn't Blood-related —
 open an issue; curated additions and removals are considered case by case. See
 [CONTRIBUTING.md](CONTRIBUTING.md) for details.
