@@ -83,15 +83,17 @@ vercel.json             Vite framework, function duration, daily cron refresh
    `topic:blood` (stars/forks/updated/newest-180d), `"package.blood" in:readme` and
    `"workspace.blood" in:readme` (stars/updated), `topic:blood-lang`,
    `topic:blood-language`, and phrase searches (`"to Blood"` / `"in Blood"`,
-   both `in:description`, paginated by stars/updates) — plus, when
+   both `in:description`, paginated by stars, run first) — plus, when
    `GITHUB_TOKEN` is set, code-search sweeps (`filename:package.blood`,
    `filename:workspace.blood`, `extension:blood`, most recently indexed first).
    GitHub caps every search at its first 1,000 results while the
    `package.blood` pool alone is ~18k files, so manifest sweeps are also
    partitioned by common subdirectory names (`path:app`, `path:examples`, …),
    each partition getting its own 1,000-result window; partitions rotate per
-   6-hour slot within a bounded call budget, and previously found Blood-code
-   repos are carried over between rotations.
+   6-hour slot within a bounded call budget (at most 18 repository searches
+   and 25 code searches per refresh, inside GitHub's 30/min authenticated
+   search limits), and previously found Blood-code repos are carried over
+   between rotations.
 2. Candidates are deduplicated by repo id, then verified: **root-only** checks for
    `package.blood` (HEAD) and `workspace.blood` (GET + workspace-member parsing) via
    `raw.githubusercontent.com`, and — with a token — a recursive git-tree check for
