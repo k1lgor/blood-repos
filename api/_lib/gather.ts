@@ -357,6 +357,18 @@ async function verifyAll(
       repo.workspaceMembers = parseWorkspaceMembers((ws as { text: string }).text);
     }
 
+    // A root manifest is itself a .blood file, so Blood-code evidence
+    // exists even when sweeps/trees are skipped (no token).
+    const rootManifests =
+      (repo.hasPackageBlood ? 1 : 0) + (repo.hasWorkspaceBlood ? 1 : 0);
+    if (rootManifests > 0) {
+      applyEvidence(repo, {
+        bloodFileCount: rootManifests,
+        hasSubdirPackageBlood: false,
+        hasSubdirWorkspaceBlood: false,
+      });
+    }
+
     // .blood / subdir-manifest evidence: reuse the previous snapshot's
     // verdict when the repo hasn't been pushed to since, else check the
     // tree. Sweep evidence already applied to the repo is merged either way.
