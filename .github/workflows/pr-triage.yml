@@ -1,0 +1,72 @@
+name: PR triage
+
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  pull-requests: write
+  issues: write
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+
+            // Assignee: PR author. Reviewer: repo owner (unless they authored it).
+            await github.rest.issues.addAssignees({
+              owner, repo, issue_number: pr.number, assignees: [pr.user.login],
+            });
+            if (pr.user.login !== owner) {
+              await github.rest.pulls.requestReviewers({
+                owner, repo, pull_number: pr.number, reviewers: [owner],
+              });
+            }
+
+            // Labels from conventional-commit title prefix.
+            const labels = new Set();
+            const title = pr.title.toLowerCase();
+            if (/^feat(\(|:)/.test(title)) labels.add('enhancement');
+            if (/^fix(\(|:)/.test(title)) labels.add('bug');
+            if (/^docs(\(|:)/.test(title)) labels.add('documentation');
+            if (/^chore(\(|:)/.test(title)) labels.add('chore');
+            if (/^refactor(\(|:)/.test(title)) labels.add('refactor');
+            if (/^ci(\(|:)/.test(title)) labels.add('ci');
+
+            // Labels from changed paths.
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner, repo, pull_number: pr.number, per_page: 100,
+            });
+            for (const f of files) {
+              const p = f.filename;
+              if (p.startsWith('api/')) labels.add('gather');
+              if (p.startsWith('src/')) labels.add('ui');
+              if (p.endsWith('.md')) labels.add('documentation');
+              if (p.startsWith('.github/')) labels.add('ci');
+              if (p === 'package.json' || p === 'package-lock.json') labels.add('dependencies');
+              if (p === 'index.html' || p.startsWith('public/')) labels.add('seo');
+            }
+
+            // Create any missing labels, then apply.
+            const colors = { gather: 'b60205', ui: '5319e7', chore: 'fef2c0',
+              refactor: 'c5def5', ci: 'bfd4f2', seo: 'd4c5f9' };
+            for (const name of labels) {
+              try {
+                await github.rest.issues.getLabel({ owner, repo, name });
+              } catch {
+                await github.rest.issues.createLabel({
+                  owner, repo, name, color: colors[name] || 'ededed',
+                });
+              }
+            }
+            if (labels.size) {
+              await github.rest.issues.addLabels({
+                owner, repo, issue_number: pr.number, labels: [...labels],
+              });
+            }
