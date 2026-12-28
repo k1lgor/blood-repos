@@ -23,6 +23,12 @@ export interface Repo {
   hasPackageBlood: boolean;
   hasWorkspaceBlood: boolean;
   workspaceMembers: string[];
+  /** .blood files anywhere in the repo (lower bound for truncated trees / sweep-only evidence). Optional for old snapshots. */
+  bloodFileCount?: number;
+  /** package.blood in a subdirectory (root manifest is hasPackageBlood). */
+  hasSubdirPackageBlood?: boolean;
+  /** workspace.blood in a subdirectory (root manifest is hasWorkspaceBlood). */
+  hasSubdirWorkspaceBlood?: boolean;
 }
 
 export interface Totals {
@@ -31,6 +37,7 @@ export interface Totals {
   bloodLanguage?: number;
   readmeMentions?: number;
   workspaceReadmeMentions?: number;
+  writtenInBlood?: number;
 }
 
 export interface Snapshot {

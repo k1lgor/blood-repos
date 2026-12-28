@@ -88,12 +88,14 @@
     <p>
       Blood Repos is a dashboard of the Blood programming language ecosystem on GitHub.
       It gathers repositories from the <code>topic:blood</code>, <code>topic:blood-lang</code>
-      and <code>topic:blood-language</code> GitHub topics plus README mentions of
-      <code>package.blood</code> and <code>workspace.blood</code>, then verifies each repo's
-      root manifest — a repo only earns its badge if <code>package.blood</code> and/or
-      <code>workspace.blood</code> actually exists in the repository root. The topic
-      alone is a noisy signal, and genuine ecosystem projects without a root manifest
-      are considered case by case.
+      and <code>topic:blood-language</code> GitHub topics, README mentions of
+      <code>package.blood</code> and <code>workspace.blood</code>, "written in Blood"
+      descriptions, and code-search sweeps for subdirectory manifests and
+      <code>.blood</code> files, then verifies each repo — a repo only earns its badge
+      if <code>package.blood</code> and/or <code>workspace.blood</code> actually exists
+      in the repository root. The topic alone is a noisy signal; there is no star
+      minimum, and genuine ecosystem projects matching no signal are considered
+      case by case.
       Sort by stars, forks, watchers, open issues, size or recent activity, and filter by
       manifest type, language, topic and minimum stars.
     </p>
