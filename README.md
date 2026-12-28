@@ -16,8 +16,10 @@ manifests and `.blood`
 files anywhere in a repo, then cross-checks every candidate against reality: a repo
 only earns its manifest badge if a verified `package.blood` and/or `workspace.blood`
 manifest actually exists in the repository root. The `blood` topic alone is noisy —
-plenty of repos carry the tag without being Blood projects at all — so the
-verification signals are what separate real Blood projects from tag noise.
+plenty of repos carry the tag without being Blood projects at all — so topic
+search is discovery only: every candidate must show evidence
+(`**/package.blood`, `**/workspace.blood` or `**/*.blood`) to be indexed,
+and topic-only false positives are removed.
 
 ![Blood Repos — Blood language GitHub dashboard](public/og.png)
 
@@ -101,11 +103,12 @@ vercel.json             Vite framework, function duration, daily cron refresh
    subdirectory manifests and `.blood` files (previous verdicts are reused when a
    repo hasn't been pushed to since). The manifest badge is root-only on purpose, so
    it stays meaningful and unambiguous.
-3. Repos are kept on the strength of their signals — the `blood` topic, a verified
-   root manifest, a subdirectory manifest, or any `.blood` files. "In Blood" / "to Blood" phrases alone never keep a repo; they
-   surface candidates for the verification in step 2. No star minimum: brand-new
-   0-star projects match too. No signal
-   is perfect on its own (see below).
+3. Repos are kept on evidence only — a verified root manifest, a subdirectory
+   manifest, or any `.blood` files. The `blood` topic and "in Blood" / "to Blood"
+   phrases are discovery signals only; they surface candidates for the
+   verification in step 2 but never keep a repo on their own, so topic-only
+   false positives are removed. No star minimum: brand-new 0-star projects
+   match too.
 4. The snapshot is cached in memory per warm instance (6h TTL) and at the CDN via
    `Cache-Control: s-maxage=21600, stale-while-revalidate=86400`. A daily Vercel cron
    hits `/api/repos?refresh=1`. Forced refreshes are rate-guarded to once per 5 minutes.
@@ -133,7 +136,8 @@ one, 30/minute. Code search is a separate, tighter bucket: 10/minute even with a
 token, which is why the sweeps are budgeted to at most 8 calls per refresh.
 The token also enables the code-search sweeps and git-tree verification (code search
 requires authentication); without it those signals are skipped gracefully and the
-topic / root-manifest signals still apply.
+only root-manifest evidence can keep a repo (topic/phrase candidates without
+a root manifest drop, since subdirectory/`.blood` evidence needs the token).
 Create a fine-grained token with **no repository permissions** (public read only) and set:
 
 ```bash
@@ -158,11 +162,13 @@ never wait for that.
 ## How a repository ends up in the index
 
 There is no single perfect signal for "this is a Blood project", so the index
-combines several — and treats them as signals, not proof. A verified root
-`package.blood` and/or `workspace.blood` is the strongest signal and earns the
-manifest badge; that check is root-only on purpose. The `blood` topic is useful
-for discovery but noisy — not every repo carrying it is actually Blood-related,
-which is why the verification exists alongside it. A repo also gets in
+combines several discovery signals — but evidence decides inclusion. A verified
+root `package.blood` and/or `workspace.blood` is the strongest signal and earns
+the manifest badge; that check is root-only on purpose. The `blood` topic is
+useful for discovery but noisy — not every repo carrying it is actually
+Blood-related — so every topic candidate is validated for
+`**/package.blood`, `**/workspace.blood` or `**/*.blood`, and topic-only
+false positives are removed. A repo also gets in
 by keeping a `package.blood` /
 `workspace.blood` manifest in a subdirectory, or by containing `.blood` files at
 all — with no star minimum, so newly created projects are not filtered out. The
