@@ -13,9 +13,10 @@ index combines several — and treats them as signals, not proof:
   in the repository root is the strongest signal, and it's what earns a
   repo its manifest badge. This check is root-only on purpose: it keeps
   the badge meaningful and unambiguous.
-- **The `blood` topic** — useful for discovery, but noisy. Not every repo
-  carrying the topic is actually Blood-related, which is exactly why the
-  manifest verification exists alongside it.
+- **The `blood` topic** — discovery only, and noisy. Not every repo
+  carrying the topic is actually Blood-related, so topic candidates are
+  validated for `**/package.blood`, `**/workspace.blood` or `**/*.blood`
+  evidence; topic-only false positives are removed and never indexed.
 - **No star minimum** — brand-new 0-star projects match on any signal
   above; stars never gate inclusion.
 - **Blood code** — a `package.blood` / `workspace.blood` manifest in a
@@ -23,16 +24,17 @@ index combines several — and treats them as signals, not proof:
   code-search sweeps partitioned by common subdirectory names (GitHub caps
   search at 1,000 results per query) plus git-tree verification.
 - **"In Blood" / "to Blood" phrases** — weaker description phrases that
-  only surface candidates; a repo still needs verified Blood code (or
-  another signal above) to get in, so medical/metaphor noise stays out.
+  only surface candidates; a repo still needs verified Blood code
+  evidence to get in, so medical/metaphor noise stays out.
 - **Blood tooling** — some genuine ecosystem projects contain no `.blood`
   files at all while their whole purpose is connected to the language —
   editors, converters, formatters, bindings, dashboards like this one.
   Those belong in the ecosystem too, even if they never earn a badge.
 
 So if a Blood project is missing from the index, first check the easy
-wins: the `blood` topic, a root or subdirectory manifest, or `.blood` files
-get a repo picked up automatically on the next refresh. If it still doesn't fit — a tool with
+wins: a root or subdirectory manifest, or `.blood` files, get a repo
+picked up automatically on the next refresh (the `blood` topic helps it
+be discovered, but evidence is what gets it indexed). If it still doesn't fit — a tool with
 no `.blood` files at all, or a quiet repo the recency sweeps haven't
 reached — open an issue explaining how it connects to Blood, and curated
 additions will be considered case by case. The same goes for a repo that

@@ -37,12 +37,16 @@ import type { Repo, Snapshot, Totals } from "../../src/lib/types.js";
  * manifests and .blood files. Sweep evidence and tree evidence are merged;
  * either one proves presence.
  *
- * Keep rule: blood topic OR root manifest OR subdirectory manifest OR
- * any .blood file. The "in Blood" / "to Blood" phrases are discovery
- * only — they never keep a repo on their own (medical/metaphor noise),
- * only via the evidence above; without a
- * token there is no tree/sweep evidence, so phrase-only candidates drop.
- * No star floor — a brand-new 0-star Blood repo matches on any signal.
+ * Keep rule (evidence only): root manifest OR subdirectory manifest OR
+ * any .blood file. topic:blood (and blood-lang/blood-language) searches
+ * stay for discovery — they surface candidates other signals miss — but
+ * the topic alone never keeps a repo: every topic candidate is validated
+ * against **\/package.blood, **\/workspace.blood and **\/*.blood, and
+ * topic-only false positives (medical/metaphor/unrelated repos that
+ * happen to carry the tag) are removed. The "in Blood" / "to Blood"
+ * phrases are likewise discovery only. Without a token there is no
+ * tree/sweep evidence, so only root-manifest repos are kept.
+ * No star floor — a brand-new 0-star Blood repo matches on any evidence.
  */
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -394,13 +398,14 @@ export function applyEvidence(repo: Repo, ev: BloodEvidence): void {
 }
 
 /**
- * The keep rule. Deliberately no star/fork/archived filtering here.
- * "phrase:to-blood" / "phrase:in-blood" sources are absent on purpose:
- * weak phrases discover candidates, evidence keeps them.
+ * The keep rule: evidence only. Deliberately no star/fork/archived
+ * filtering here. inTopicBlood and the "phrase:to-blood" /
+ * "phrase:in-blood" sources are absent on purpose: topic and phrases
+ * discover candidates, **\/package.blood, **\/workspace.blood or
+ * **\/*.blood evidence keeps them. Topic-only false positives drop.
  */
 export function isKept(r: Repo): boolean {
   return (
-    r.inTopicBlood ||
     r.hasPackageBlood ||
     r.hasWorkspaceBlood ||
     !!r.hasSubdirPackageBlood ||
@@ -559,8 +564,8 @@ export async function gather(
   // so their pages are never the ones dropped when the 30/min search
   // quota runs out — in production the phrase pages were exactly what
   // 403-ed, losing blood-glass/blood-anything. "to Blood" / "in Blood"
-  // are discovery only and need tree/sweep/root/topic evidence to
-  // survive isKept.
+  // are discovery only and need tree/sweep/root-manifest evidence to
+  // survive isKept (topic alone no longer keeps a repo).
   let phraseFailures = 0;
   const phase1 = Promise.all(
     phraseSearchPlan().map(async (phrase) => {
@@ -588,7 +593,8 @@ export async function gather(
   // Phase 2: code-search sweeps for subdir manifests / .blood files —
   // unpartitioned recency sweeps plus this slot's path partitions (see
   // sweepPlan). Code search requires authentication; without a token this
-  // phase (and tree verification) is skipped and the other signals apply.
+  // phase (and tree verification) is skipped; only root-manifest
+  // evidence can then keep a repo.
   // Runs concurrently with the repository searches: separate rate limits,
   // each governed by its own pacer.
   const sweepEvidence = new Map<string, BloodEvidence>();
@@ -712,20 +718,16 @@ export async function gather(
     if (ev) applyEvidence(repo, ev);
   }
 
-  // Phase 5: carry over previous blood-code repos that this refresh did
+  // Phase 5: carry over previous evidence repos that this refresh did
   // not rediscover (their partition rotated out, or the sweep window
-  // moved). Metadata is refetched — a 404/failed fetch drops the repo, so
-  // dead repos don't accumulate — and previous evidence is reapplied;
-  // verifyAll re-checks the tree if pushedAt changed. Auth only: without
-  // a token there is no sweep rotation to compensate for.
+  // moved). The evidence-only keep rule applies here too: previous
+  // topic-only repos never carry over. Metadata is refetched — a
+  // 404/failed fetch drops the repo, so dead repos don't accumulate —
+  // and previous evidence is reapplied; verifyAll re-checks the tree if
+  // pushedAt changed. Auth only: without a token there is no sweep
+  // rotation to compensate for.
   if (hasToken) {
-    const carryOver = prevRepos.filter(
-      (r) =>
-        !byId.has(r.id) &&
-        (!!r.hasSubdirPackageBlood ||
-          !!r.hasSubdirWorkspaceBlood ||
-          (r.bloodFileCount ?? 0) > 0),
-    );
+    const carryOver = prevRepos.filter((r) => !byId.has(r.id) && isKept(r));
     await runPool(carryOver, 16, async (prev) => {
       let res: Response;
       try {

@@ -28,8 +28,9 @@ export default function Footer({ totals }: { totals: Totals }) {
         project, so the index combines them: a verified root <code>package.blood</code>{" "}
         and/or <code>workspace.blood</code> is the strongest signal and earns the manifest
         badge (that check is root-only on purpose), while the <code>blood</code> topic
-        helps discovery but is noisy — not every repo carrying it is Blood-related.
-        Repos also get in by keeping a manifest in a subdirectory, or by
+        is discovery only and noisy — every topic candidate is validated for
+        manifest/<code>.blood</code> evidence and topic-only false positives are
+        removed. Repos get in with a root or subdirectory manifest, or by
         containing <code>.blood</code> files at all
         (“in Blood” / “to Blood” phrases alone don’t count — verified code decides)
         — no star minimum, so brand-new projects match too. Missing a Blood project,
