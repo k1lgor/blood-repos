@@ -18,7 +18,7 @@ export default function Header({ asOf, loading, onRefresh, repos }: Props) {
         <a href="https://github.com/k1lgor/blood-repos">github ↗</a>
       </nav>
       <h1>Blood Repos</h1>
-      {asOf && <StatStrip repos={repos} />}
+      <StatStrip repos={repos} pending={!asOf} />
       <div className="update">
         {asOf && (
           <time dateTime={asOf} title={new Date(asOf).toLocaleString()}>

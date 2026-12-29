@@ -1,3 +1,4 @@
+import { memo, useState } from "react";
 import { ChevronDown, GitFork, Star } from "lucide-react";
 import type { Repo } from "../lib/types";
 import { fmtCompact, fmtDate, fmtFull, fmtSize, relTime } from "../lib/format";
@@ -8,7 +9,9 @@ interface Props {
   onTopic: (topic: string) => void;
 }
 
-export default function RepoRow({ repo: r, rank, onTopic }: Props) {
+export default memo(function RepoRow({ repo: r, rank, onTopic }: Props) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
+
   return (
     <li className="row">
       <span className="rank">{rank}</span>
@@ -50,28 +53,30 @@ export default function RepoRow({ repo: r, rank, onTopic }: Props) {
           </a>
         )}
       </div>
-      <details>
+      <details onToggle={(event) => setDetailsOpen(event.currentTarget.open)}>
         <summary aria-label={`Details for ${r.fullName}`} title="Repository details">
           <ChevronDown size={18} />
         </summary>
-        <div className="details">
-          <span>{fmtFull(r.watchers)} watchers</span>
-          <span>{fmtFull(r.openIssues)} open issues</span>
-          <span>Created {fmtDate(r.createdAt)}</span>
-          <span>{fmtSize(r.sizeKb)}</span>
-          {r.license && <span>{r.license}</span>}
-          {r.workspaceMembers.length > 0 && <p>Workspace members · {r.workspaceMembers.join(", ")}</p>}
-          {r.topics.length > 0 && (
-            <div className="topics">
-              {r.topics.map((t) => (
-                <button type="button" key={t} onClick={() => onTopic(t)}>
-                  {t}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        {detailsOpen && (
+          <div className="details">
+            <span>{fmtFull(r.watchers)} watchers</span>
+            <span>{fmtFull(r.openIssues)} open issues</span>
+            <span>Created {fmtDate(r.createdAt)}</span>
+            <span>{fmtSize(r.sizeKb)}</span>
+            {r.license && <span>{r.license}</span>}
+            {r.workspaceMembers.length > 0 && <p>Workspace members · {r.workspaceMembers.join(", ")}</p>}
+            {r.topics.length > 0 && (
+              <div className="topics">
+                {r.topics.map((t) => (
+                  <button type="button" key={t} onClick={() => onTopic(t)}>
+                    {t}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </details>
     </li>
   );
-}
+});

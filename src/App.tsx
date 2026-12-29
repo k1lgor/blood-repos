@@ -103,10 +103,10 @@ export default function App() {
 
   const search = useRef<HTMLInputElement>(null);
 
-  function selectTopic(topic: string) {
+  const selectTopic = useCallback((topic: string) => {
     patch({ search: topic });
     search.current?.focus();
-  }
+  }, [patch]);
 
   return (
     <>

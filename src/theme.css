@@ -96,7 +96,9 @@ h1::before {
   border-radius: 50%;
   clip-path: polygon(50% 0, 94% 53%, 100% 68%, 100% 100%, 0 100%, 0 68%, 6% 53%);
 }
-.stats { color: #fff; }
+/* Reserve the summary before data arrives, including wrapped mobile lines. */
+.stats { color: #fff; min-block-size: 2lh; }
+.stats-pending { visibility: hidden; }
 mark {
   position: relative;
   isolation: isolate;
@@ -231,7 +233,8 @@ h2 {
 .sorts div { margin-right: auto; }
 .reset { color: var(--link); min-height: 40px; }
 
-.results { grid-area: results; min-width: 0; margin-top: 8px; }
+/* Keep the indexing footer below the fold while the initial list is loading. */
+.results { grid-area: results; min-width: 0; min-block-size: 50vh; margin-top: 8px; }
 .rows { list-style: none; padding: 0; }
 .row {
   display: grid;
@@ -334,7 +337,7 @@ footer p { margin-top: 12px; }
   .numbers { grid-row: 4; margin: 7px 0 0; }
   .meta { column-gap: 14px; }
   .row details { grid-row: 5; }
-  .stats { text-wrap: pretty; }
+  .stats { text-wrap: pretty; min-block-size: 3lh; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
