@@ -1,53 +1,6 @@
 import type { Repo, Snapshot, Totals } from "../../src/lib/types.js";
 
-/**
- * Server-side gather.
- *
- * Discovery:
- *  - 10 repository searches (topic:blood x4 sorts, README manifest mentions
- *    x4, topic:blood-lang, topic:blood-language), top 100 each;
- *  - phrase repository searches, paginated by stars: `"to Blood"` (pool
- *    ~378, 4 pages covers it) and `"in Blood"` (pool ~2.5k, capped at
- *    4 pages — the stars slice is where verified repos surface; the
- *    updated slice mostly re-found noise and cost 10 calls), both
- *    `in:description`. Phrase searches run first so they are never the
- *    pages dropped when the search quota runs out;
- *  - search-call budget: at most 18 repository searches (10 original +
- *    4 + 4 phrase) and 8 code searches per refresh. The quotas differ:
- *    repository search allows 30/min authenticated, but code search is
- *    its own bucket at only 10/min authenticated. Production evidence
- *    (2026-12-28) showed the previous 25 code-search calls reliably
- *    403-ing ~10 sweep pages every refresh and collapsing the snapshot;
- *  - code-search recency sweeps (auth only): `filename:package.blood`,
- *    `filename:workspace.blood`, `extension:blood`, most-recently-indexed
- *    first. GitHub caps every search at its first 1,000 results, and the
- *    package.blood pool alone is ~18k files, so one sweep sees only a
- *    recent slice. Manifest sweeps are therefore also partitioned by
- *    common subdirectory names (`filename:package.blood path:app` etc.) —
- *    each partition gets its own 1,000-result window — rotating a subset
- *    of partitions per 6-hour slot so the code-search call budget stays
- *    bounded while every partition is covered over successive refreshes.
- *    Blood-code repos from the previous snapshot are carried over when
- *    their partition is not swept this refresh, so rotation alone never
- *    drops a repo.
- *
- * Verification: root-only manifest checks (package.blood / workspace.blood
- * in repo root — that badge stays root-only on purpose) plus, when a token
- * is set, a recursive git-tree check per candidate for subdirectory
- * manifests and .blood files. Sweep evidence and tree evidence are merged;
- * either one proves presence.
- *
- * Keep rule (evidence only): root manifest OR subdirectory manifest OR
- * any .blood file. topic:blood (and blood-lang/blood-language) searches
- * stay for discovery — they surface candidates other signals miss — but
- * the topic alone never keeps a repo: every topic candidate is validated
- * against **\/package.blood, **\/workspace.blood and **\/*.blood, and
- * topic-only false positives (medical/metaphor/unrelated repos that
- * happen to carry the tag) are removed. The "in Blood" / "to Blood"
- * phrases are likewise discovery only. Without a token there is no
- * tree/sweep evidence, so only root-manifest repos are kept.
- * No star floor — a brand-new 0-star Blood repo matches on any evidence.
- */
+import { nextRange, advance, type Range } from "./discovery.js";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -56,15 +9,17 @@ interface SearchQuery {
   sort: string;
   source: string;
   totalKey?: keyof Totals;
+  maxPages?: number;
 }
 
 export function searchQueries(now = Date.now()): SearchQuery[] {
-  const since = new Date(now - 180 * 86400e3).toISOString().slice(0, 10);
+  const since = new Date(now - 2 * 86400e3).toISOString().slice(0, 10);
   return [
     { q: "topic:blood", sort: "stars", source: "topic:blood", totalKey: "topicBlood" },
+    { q: 'topic:blood-lang "for Blood" in:description', sort: "stars", source: "phrase:for-blood" },
     { q: "topic:blood", sort: "forks", source: "topic:blood" },
     { q: "topic:blood", sort: "updated", source: "topic:blood" },
-    { q: `topic:blood created:>=${since}`, sort: "created", source: "topic:blood (new)" },
+    { q: `topic:blood created:>=${since}`, sort: "updated", source: "topic:blood (new)" },
     { q: '"package.blood" in:readme', sort: "stars", source: "readme:package.blood", totalKey: "readmeMentions" },
     { q: '"package.blood" in:readme', sort: "updated", source: "readme:package.blood" },
     { q: '"workspace.blood" in:readme', sort: "stars", source: "readme:workspace.blood", totalKey: "workspaceReadmeMentions" },
@@ -253,6 +208,9 @@ async function fetchJsonSearch(url: string, attempt = 0): Promise<SearchResult> 
     return { ok: false, error: `GitHub search failed (${res.status}).` };
   }
   const data: any = await res.json();
+  if (data.incomplete_results || !Array.isArray(data.items)) {
+    return { ok: false, error: "GitHub returned incomplete search results." };
+  }
   return { ok: true, total: data.total_count ?? 0, items: data.items ?? [] };
 }
 
@@ -451,7 +409,7 @@ async function checkManifest(
 /**
  * Recursive git-tree evidence. Null when inconclusive (empty repo, rate
  * limit, network) — callers fall back to sweep/previous evidence.
- * Truncated trees (very large repos) yield a lower-bound count.
+ * Truncated trees cannot disprove earlier evidence.
  */
 async function fetchTreeEvidence(fullName: string): Promise<BloodEvidence | null> {
   let res: Response;
@@ -469,16 +427,33 @@ async function fetchTreeEvidence(fullName: string): Promise<BloodEvidence | null
   const paths = data.tree
     .filter((e: any) => e?.type === "blob" && typeof e.path === "string")
     .map((e: any) => e.path as string);
+  if (data.truncated) return null;
   return evidenceFromPaths(paths);
 }
 
 async function verifyAll(
   repos: Repo[],
   prevById: Map<number, Repo>,
-  useTrees: boolean,
+  treeBudget: number,
+  now: number,
 ): Promise<void> {
-  await runPool(repos, 32, async (repo) => {
+  await runPool(repos, 10, async (repo) => {
     const prev = prevById.get(repo.id);
+    // Recheck unchanged projects weekly. A failed tree read leaves the
+    // old deadline in place so the next run can try again.
+    if (prev?.verifiedAt && prev.pushedAt === repo.pushedAt &&
+        now - prev.verifiedAt < 7 * 86400_000) {
+      repo.hasPackageBlood = prev.hasPackageBlood;
+      repo.hasWorkspaceBlood = prev.hasWorkspaceBlood;
+      repo.workspaceMembers = prev.workspaceMembers;
+      repo.verifiedAt = prev.verifiedAt;
+      applyEvidence(repo, {
+        bloodFileCount: prev.bloodFileCount ?? 0,
+        hasSubdirPackageBlood: !!prev.hasSubdirPackageBlood,
+        hasSubdirWorkspaceBlood: !!prev.hasSubdirWorkspaceBlood,
+      });
+      return;
+    }
     const pkg = await checkManifest(repo.fullName, "package.blood", false);
     repo.hasPackageBlood = pkg === null ? !!(prev && prev.hasPackageBlood) : (pkg as boolean);
     const ws = await checkManifest(repo.fullName, "workspace.blood", true);
@@ -505,29 +480,21 @@ async function verifyAll(
       });
     }
 
-    // .blood / subdir-manifest evidence: reuse the previous snapshot's
-    // verdict when the repo hasn't been pushed to since, else check the
-    // tree. Sweep evidence already applied to the repo is merged either way.
-    if (
-      prev &&
-      prev.pushedAt === repo.pushedAt &&
-      prev.bloodFileCount != null
-    ) {
+    const ev = treeBudget-- > 0 ? await fetchTreeEvidence(repo.fullName) : null;
+    if (ev) {
+      // A current complete tree supersedes stale code-search hits.
+      repo.bloodFileCount = rootManifests;
+      repo.hasSubdirPackageBlood = false;
+      repo.hasSubdirWorkspaceBlood = false;
+      repo.sources = repo.sources.filter((s) => s !== SUBDIR_MANIFEST_SOURCE && s !== BLOOD_FILES_SOURCE);
+      applyEvidence(repo, ev);
+      if (pkg !== null && ws !== null) repo.verifiedAt = now;
+    } else if (prev) {
       applyEvidence(repo, {
-        bloodFileCount: prev.bloodFileCount,
+        bloodFileCount: prev.bloodFileCount ?? 0,
         hasSubdirPackageBlood: !!prev.hasSubdirPackageBlood,
         hasSubdirWorkspaceBlood: !!prev.hasSubdirWorkspaceBlood,
       });
-    } else if (useTrees) {
-      const ev = await fetchTreeEvidence(repo.fullName);
-      if (ev) applyEvidence(repo, ev);
-      else if (prev) {
-        applyEvidence(repo, {
-          bloodFileCount: prev.bloodFileCount ?? 0,
-          hasSubdirPackageBlood: !!prev.hasSubdirPackageBlood,
-          hasSubdirWorkspaceBlood: !!prev.hasSubdirWorkspaceBlood,
-        });
-      }
     }
   });
 }
@@ -535,21 +502,18 @@ async function verifyAll(
 export async function gather(
   prevRepos: Repo[] = [],
   now = Date.now(),
+  queue: Range[] = [],
 ): Promise<Snapshot> {
-  const hasToken = !!process.env.GITHUB_TOKEN;
-  // Pacers spread request starts; the call-count caps (18 repo / 8
-  // code) are what keep a refresh inside the quotas (30/min repository
-  // search, only 10/min code search). At 500ms the repo searches'
-  // starts span ~9s; code at 1800ms spans ~13s for 8 calls, running
-  // concurrently with the repo phase.
-  const repoPacer = new Pacer(hasToken ? 500 : 1200);
+  if (!process.env.GITHUB_TOKEN) throw new Error("Publishing requires GITHUB_TOKEN");
+  // At most 8 phrase + 11 fixed + 4 backfill searches (30/minute).
+  // Code search has its own 10/minute quota, with 8 planned requests.
+  const repoPacer = new Pacer(500);
   const codePacer = new Pacer(1800);
   const byId = new Map<number, Repo>();
   const totals: Totals = {};
-  const warnings: string[] = [];
-  let succeeded = 0;
 
   const addItem = (item: any, source: string) => {
+    if (item.private) return;
     const existing = byId.get(item.id);
     if (existing) {
       if (!existing.sources.includes(source)) existing.sources.push(source);
@@ -559,139 +523,76 @@ export async function gather(
     }
   };
 
-  // Phase 1: phrase searches in description, paginated by stars (see
-  // phraseSearchPlan for caps). These run BEFORE the original searches
-  // so their pages are never the ones dropped when the 30/min search
-  // quota runs out — in production the phrase pages were exactly what
-  // 403-ed, losing blood-glass/blood-anything. "to Blood" / "in Blood"
-  // are discovery only and need tree/sweep/root-manifest evidence to
-  // survive isKept (topic alone no longer keeps a repo).
-  let phraseFailures = 0;
-  const phase1 = Promise.all(
-    phraseSearchPlan().map(async (phrase) => {
-      for (let page = 1; page <= phrase.maxPages; page++) {
-        const r = await fetchSearch(
-          { q: phrase.q, sort: phrase.sort, source: phrase.source },
-          repoPacer,
-          page,
-        );
-        if (!r.ok) {
-          phraseFailures++;
-          if (phraseFailures === 1) warnings.push(r.error);
-          break;
+  const searches = [...phraseSearchPlan(), ...searchQueries(now)];
+  const discovery = runPool(searches, 4, async (query) => {
+    const pages = query.maxPages ?? 1;
+    for (let page = 1; page <= pages; page++) {
+      const result = await fetchSearch(query, repoPacer, page);
+      if (!result.ok) throw new Error(result.error);
+      if (query.totalKey) totals[query.totalKey] ??= result.total;
+      for (const item of result.items) addItem(item, query.source);
+      if (result.items.length < 100) break;
+    }
+  });
+
+  const sweepEvidence = new Map<string, BloodEvidence>();
+  const sweepFullNames = new Map<string, string>(); // lowercase -> canonical
+  const sweeps = Promise.all(
+    sweepPlan(now).map(async (sweep) => {
+      for (let page = 1; page <= sweep.maxPages; page++) {
+        const r = await fetchCodeSearch(sweep.q, codePacer, page);
+        if (!r.ok) throw new Error(r.error);
+        const pathsByRepo = new Map<string, string[]>();
+        for (const item of r.items) {
+          const fullName: string | undefined = item?.repository?.full_name;
+          const path: string | undefined = item?.path;
+          if (!fullName || !path || item.repository.private) continue;
+          // filename: substring-matches; require exact manifest basenames
+          // for the manifest sweeps.
+          if (sweep.manifest) {
+            if (path !== sweep.manifest && !path.endsWith("/" + sweep.manifest)) {
+              continue;
+            }
+          }
+          sweepFullNames.set(fullName.toLowerCase(), fullName);
+          const list = pathsByRepo.get(fullName.toLowerCase()) ?? [];
+          list.push(path);
+          pathsByRepo.set(fullName.toLowerCase(), list);
         }
-        succeeded++;
-        if (totals[phrase.totalKey] == null) {
-          totals[phrase.totalKey] = r.total;
+        for (const [key, paths] of pathsByRepo) {
+          const ev = evidenceFromPaths(paths);
+          // A sweep hit proves at least the files seen; count is a
+          // lower bound until tree verification runs.
+          sweepEvidence.set(
+            key,
+            mergeEvidence(sweepEvidence.get(key) ?? emptyEvidence(), ev),
+          );
         }
-        for (const item of r.items) addItem(item, phrase.source);
         if (r.items.length < 100) break;
       }
     }),
   );
 
-  // Phase 2: code-search sweeps for subdir manifests / .blood files —
-  // unpartitioned recency sweeps plus this slot's path partitions (see
-  // sweepPlan). Code search requires authentication; without a token this
-  // phase (and tree verification) is skipped; only root-manifest
-  // evidence can then keep a repo.
-  // Runs concurrently with the repository searches: separate rate limits,
-  // each governed by its own pacer.
-  const sweepEvidence = new Map<string, BloodEvidence>();
-  const sweepFullNames = new Map<string, string>(); // lowercase -> canonical
-  let phase2: Promise<void> = Promise.resolve();
-  if (!hasToken) {
-    warnings.push(
-      "GITHUB_TOKEN not set: skipping code-search sweeps and git-tree verification (subdir manifests / .blood files).",
-    );
-  } else {
-    let sweepFailures = 0;
-    phase2 = Promise.all(
-      sweepPlan(now).map(async (sweep) => {
-        for (let page = 1; page <= sweep.maxPages; page++) {
-          const r = await fetchCodeSearch(sweep.q, codePacer, page);
-          if (!r.ok) {
-            sweepFailures++;
-            if (sweepFailures === 1) warnings.push(r.error);
-            break;
-          }
-          succeeded++;
-          const pathsByRepo = new Map<string, string[]>();
-          for (const item of r.items) {
-            const fullName: string | undefined = item?.repository?.full_name;
-            const path: string | undefined = item?.path;
-            if (!fullName || !path) continue;
-            // filename: substring-matches; require exact manifest basenames
-            // for the manifest sweeps.
-            if (sweep.manifest) {
-              if (path !== sweep.manifest && !path.endsWith("/" + sweep.manifest)) {
-                continue;
-              }
-            }
-            sweepFullNames.set(fullName.toLowerCase(), fullName);
-            const list = pathsByRepo.get(fullName.toLowerCase()) ?? [];
-            list.push(path);
-            pathsByRepo.set(fullName.toLowerCase(), list);
-          }
-          for (const [key, paths] of pathsByRepo) {
-            const ev = evidenceFromPaths(paths);
-            // A sweep hit proves at least the files seen; count is a
-            // lower bound until tree verification runs.
-            sweepEvidence.set(
-              key,
-              mergeEvidence(sweepEvidence.get(key) ?? emptyEvidence(), ev),
-            );
-          }
-          if (r.items.length < 100) break;
-        }
-      }),
-    ).then(() => {
-      if (sweepFailures > 1) {
-        warnings.push(
-          `Code-search sweeps: ${sweepFailures} page fetches failed; subdir/.blood discovery may be partial.`,
-        );
-      }
-    });
+  await Promise.all([discovery, sweeps]);
+  for (let i = 0; i < 4; i++) {
+    const { range, q } = nextRange(queue, now);
+    const result = await fetchSearch({ q, sort: "stars", source: range.query }, repoPacer, range.page);
+    if (!result.ok) throw new Error(result.error);
+    for (const item of result.items) addItem(item, "backfill:" + range.query);
+    advance(queue, range, result.total);
   }
+  const quota = await fetch("https://api.github.com/rate_limit", { headers: authHeaders() });
+  const remaining = Number(quota.headers.get("x-ratelimit-remaining"));
+  if (!quota.ok || !(remaining > 150)) throw new Error("Insufficient GitHub core quota");
 
-  // Phase 3: the original 10 repository searches (top 100 each), started
-  // only after phrase discovery has claimed its share of the search
-  // quota. They stay untrimmed: phrase caps alone bring the refresh to
-  // 18 repo-search calls, so there is no need to sacrifice the README
-  // mention / blood-lang slices. Code sweeps (phase 2, separate quota)
-  // have been running concurrently throughout.
-  await phase1;
-  const phase3 = runPool(searchQueries(now), 4, async (query) => {
-    const r = await fetchSearch(query, repoPacer);
-    if (!r.ok) {
-      warnings.push(r.error);
-      return;
-    }
-    succeeded++;
-    if (query.totalKey && totals[query.totalKey] == null) {
-      totals[query.totalKey] = r.total;
-    }
-    for (const item of r.items) addItem(item, query.source);
-  });
-
-  await Promise.all([phase3, phase2]);
-  if (phraseFailures > 1) {
-    warnings.push(
-      `Phrase searches: ${phraseFailures} page fetches failed; results may be partial.`,
-    );
-  }
-
-  if (!succeeded) {
-    throw new Error(warnings[0] ?? "All GitHub searches failed.");
-  }
-
-  // Phase 4: sweep-only repos have no metadata yet — fetch it.
+  // Sweep-only repos have no metadata yet — fetch it.
   const knownFullNames = new Set(
     [...byId.values()].map((r) => r.fullName.toLowerCase()),
   );
   const sweepOnly = [...sweepFullNames.entries()]
     .filter(([key]) => !knownFullNames.has(key))
-    .map(([, fullName]) => fullName);
+    .map(([, fullName]) => fullName)
+    .slice(0, Math.floor((remaining - 150) / 3));
   await runPool(sweepOnly, 16, async (fullName) => {
     let res: Response;
     try {
@@ -718,55 +619,37 @@ export async function gather(
     if (ev) applyEvidence(repo, ev);
   }
 
-  // Phase 5: carry over previous evidence repos that this refresh did
-  // not rediscover (their partition rotated out, or the sweep window
-  // moved). The evidence-only keep rule applies here too: previous
-  // topic-only repos never carry over. Metadata is refetched — a
-  // 404/failed fetch drops the repo, so dead repos don't accumulate —
-  // and previous evidence is reapplied; verifyAll re-checks the tree if
-  // pushedAt changed. Auth only: without a token there is no sweep
-  // rotation to compensate for.
-  if (hasToken) {
-    const carryOver = prevRepos.filter((r) => !byId.has(r.id) && isKept(r));
-    await runPool(carryOver, 16, async (prev) => {
-      let res: Response;
-      try {
-        res = await fetch(`https://api.github.com/repos/${prev.fullName}`, {
-          headers: authHeaders(),
-        });
-      } catch {
-        return; // metadata fetch failed — drop rather than carry stale
-      }
-      if (!res.ok) return; // deleted/renamed — drop
-      const item: any = await res.json().catch(() => null);
-      if (!item?.id || !item?.full_name) return;
-      const source =
-        prev.hasSubdirPackageBlood || prev.hasSubdirWorkspaceBlood
-          ? SUBDIR_MANIFEST_SOURCE
-          : BLOOD_FILES_SOURCE;
-      addItem(item, source);
-      const repo = byId.get(item.id);
-      if (!repo) return;
-      for (const s of prev.sources) {
-        if (!repo.sources.includes(s)) repo.sources.push(s);
-      }
-      applyEvidence(repo, {
-        bloodFileCount: prev.bloodFileCount ?? 0,
-        hasSubdirPackageBlood: !!prev.hasSubdirPackageBlood,
-        hasSubdirWorkspaceBlood: !!prev.hasSubdirWorkspaceBlood,
-      });
-    });
-  }
+  // Rotate through quiet repositories in publication order. Only a
+  // confirmed deletion or a complete negative verification removes one.
+  const quiet = prevRepos.filter((r) => !byId.has(r.id) && isKept(r));
+  const retained = quiet.slice(100);
+  await runPool(quiet.slice(0, 100), 6, async (prev) => {
+    const res = await fetch(`https://api.github.com/repositories/${prev.id}`, {
+      headers: authHeaders(),
+    }).catch(() => null);
+    if (res?.status === 404) return;
+    const item: any = res?.ok ? await res.json().catch(() => null) : null;
+    if (item?.private) return;
+    if (!item || item.id !== prev.id || !item.full_name) {
+      retained.push(prev);
+      return;
+    }
+    addItem(item, prev.sources[0] ?? BLOOD_FILES_SOURCE);
+    byId.get(prev.id)!.sources = [...prev.sources];
+  });
 
   const candidates = [...byId.values()];
   const prevById = new Map(prevRepos.map((r) => [r.id, r]));
-  await verifyAll(candidates, prevById, hasToken);
+  // Give rotating pages first use of the tree quota. Root checks use
+  // raw.githubusercontent.com and continue even on a small Actions quota.
+  candidates.sort((a, b) => Number(b.sources.some((s) => s.startsWith("backfill:"))) -
+    Number(a.sources.some((s) => s.startsWith("backfill:"))));
+  await verifyAll(candidates, prevById, remaining - 150 - sweepOnly.length, now);
 
-  const repos = candidates.filter(isKept);
+  const repos = [...retained, ...candidates.filter(isKept)];
   return {
     repos,
     totals,
     asOf: new Date().toISOString(),
-    ...(warnings.length ? { warnings } : {}),
   };
 }

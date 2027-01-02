@@ -19,6 +19,7 @@ export interface Repo {
   createdAt: string;
   updatedAt: string;
   pushedAt: string;
+  verifiedAt?: number;
   sources: string[];
   hasPackageBlood: boolean;
   hasWorkspaceBlood: boolean;

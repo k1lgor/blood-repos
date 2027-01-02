@@ -8,14 +8,14 @@ export default function Footer({ totals }: { totals: Totals }) {
       <p>
         <strong>Sources.</strong> Candidates are gathered server-side from GitHub search:{" "}
         <code>topic:blood</code> ({num(totals.topicBlood)} repos on GitHub) by stars, forks,
-        recent updates and newest in the last 180 days;{" "}
+        recent updates and recent creations, plus rotating date ranges;{" "}
         <code>"package.blood" in:readme</code> ({num(totals.readmeMentions)} README mentions)
         and <code>"workspace.blood" in:readme</code> ({num(totals.workspaceReadmeMentions)}{" "}
         mentions) by stars and updates; <code>topic:blood-lang</code> ({num(totals.bloodLang)})
         and <code>topic:blood-language</code> ({num(totals.bloodLanguage)}) by stars;{" "}
         <code>"to Blood"</code> ({num(totals.toBlood)}) / <code>"in Blood"</code> (
         {num(totals.inBlood)}) description phrases that only surface candidates for
-        verification; plus code-search sweeps for{" "}
+        verification, “for Blood” on the blood-lang topic, plus code-search sweeps for{" "}
         <code>package.blood</code> / <code>workspace.blood</code> manifests and{" "}
         <code>.blood</code> files anywhere in a repo, partitioned by common
         subdirectory names and rotating per refresh (GitHub caps search at 1,000
@@ -38,11 +38,9 @@ export default function Footer({ totals }: { totals: Totals }) {
         and removals are considered case by case.
       </p>
       <p>
-        <strong>Cache &amp; rate limits.</strong> Data is gathered by the{" "}
-        <code>/api/repos</code> serverless function and cached for 6 hours (plus a daily cron
-        refresh on Vercel), so visitors never burn GitHub rate limits. Refresh forces a new
-        pull. Inconclusive manifest checks keep their previous verdict instead of flipping to
-        “no”.
+        <strong>Updates.</strong> GitHub Actions checks for new projects every six hours.
+        Refresh loads the latest published index. If a search fails, the previous
+        index stays available.
       </p>
     </footer>
   );

@@ -44,13 +44,9 @@ export default function App() {
       if (!res.ok || !data || !Array.isArray(data.repos)) {
         throw new Error(data?.error ?? `Request failed (${res.status})`);
       }
-      setSnapshot(data as Snapshot);
+      setSnapshot((prev) => prev && prev.asOf > data.asOf ? prev : data);
       hasData.current = true;
-      setBanner(
-        data.warnings?.length
-          ? `Partial refresh: some searches failed (${data.warnings[0]}) — showing everything that did come back.`
-          : "",
-      );
+      setBanner(data.warnings?.[0] ?? "");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Unexpected error.";
       setBanner(
