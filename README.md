@@ -55,7 +55,7 @@ and topic-only false positives are removed.
 
 Vite + React + TypeScript frontend, a Node serverless API (`api/repos.ts`) on Vercel,
 GitHub Search + raw-content APIs as the data source. No database — the gathered snapshot
-is cached in memory per warm instance and at the CDN.
+uses Vercel Runtime Cache, warm instance memory and the CDN.
 
 ## Architecture
 
@@ -109,13 +109,16 @@ vercel.json             Vite framework, function duration, daily cron refresh
    verification in step 2 but never keep a repo on their own, so topic-only
    false positives are removed. No star minimum: brand-new 0-star projects
    match too.
-4. The snapshot is cached in memory per warm instance (6h TTL) and at the CDN via
-   `Cache-Control: s-maxage=21600, stale-while-revalidate=86400`. A daily Vercel cron
+4. Only warning-free gathers replace the saved index. The CDN caches clean responses
+   for the remainder of the six-hour window with up to 24 hours of stale revalidation. A daily Vercel cron
    hits `/api/repos?refresh=1`. Forced refreshes are rate-guarded to once per 5 minutes.
 5. The frontend only fetches `/api/repos` — visitors never burn GitHub rate limits.
 
-Partial search failures are tolerated (warnings are returned in the snapshot);
-inconclusive manifest checks keep their previous verdict.
+On warnings or errors, serve the previous clean index with its original timestamp
+and a warning. These responses bypass the CDN. The next request after five minutes
+retries on that instance. Without a saved index, production returns an uncached 503.
+Local and preview builds can show partial data for development without a token.
+Inconclusive manifest checks keep their previous verdict.
 
 ## Local development
 
@@ -129,7 +132,7 @@ with `/api/repos` mounted from the exact same handler Vercel runs. No `vercel de
 
 Other scripts: `npm run build`, `npm run preview`, `npm run typecheck`.
 
-### Optional: GITHUB_TOKEN
+### GITHUB_TOKEN (optional locally)
 
 Without a token, GitHub repository search allows 10 requests/minute per IP; with
 one, 30/minute. Code search is a separate, tighter bucket: 10/minute even with a
@@ -150,14 +153,14 @@ See `.env.example`. The token is only used server-side in `api/_lib/gather.ts`.
 ## Deploying to Vercel
 
 1. Import this repo in Vercel (framework preset: Vite — `vercel.json` already declares it).
-2. Optionally add the `GITHUB_TOKEN` environment variable.
+2. Add the production `GITHUB_TOKEN` environment variable.
 3. Deploy. `api/repos.ts` becomes a Node serverless function (60s max duration);
    the daily cron in `vercel.json` (`0 6 * * *` UTC) refreshes the snapshot.
    Cron jobs on the Hobby plan run once per day, which matches this schedule.
 
-Note: the in-memory cache is per warm instance — cold starts regather (paced searches
-plus manifest checks, roughly 15–30s without a token). CDN caching means most visitors
-never wait for that.
+Vercel Runtime Cache can reuse a successful gather across cold starts in the same
+region. Entries can be evicted. A cold cache needs a successful gather to populate it.
+Configure GITHUB_TOKEN in production because missing credentials produce warnings.
 
 ## How a repository ends up in the index
 

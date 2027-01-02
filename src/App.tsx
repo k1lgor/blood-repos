@@ -46,11 +46,7 @@ export default function App() {
       }
       setSnapshot(data as Snapshot);
       hasData.current = true;
-      setBanner(
-        data.warnings?.length
-          ? `Partial refresh: some searches failed (${data.warnings[0]}) — showing everything that did come back.`
-          : "",
-      );
+      setBanner(data.warnings?.[0] ?? "");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Unexpected error.";
       setBanner(
