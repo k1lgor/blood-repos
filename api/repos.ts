@@ -18,9 +18,10 @@ let cache: { snapshot: Snapshot; at: number } | null = null;
 let inflight: Promise<Snapshot> | null = null;
 
 async function getSnapshot(force: boolean): Promise<Snapshot> {
-  const now = Date.now();
-  if (cache && !force && now - cache.at < TTL_MS) return cache.snapshot;
-  if (cache && force && now - cache.at < MIN_REFRESH_MS) return cache.snapshot;
+  if (cache) {
+    const ttl = force || cache.snapshot.warnings?.length ? MIN_REFRESH_MS : TTL_MS;
+    if (Date.now() - cache.at < ttl) return cache.snapshot;
+  }
   if (!inflight) {
     inflight = gather(cache?.snapshot.repos ?? [])
       .then((snapshot) => {
@@ -46,7 +47,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const snapshot = await getSnapshot(force);
     res.writeHead(200, {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": force
+      "Cache-Control": force || snapshot.warnings?.length
         ? "no-store"
         : "public, s-maxage=21600, stale-while-revalidate=86400",
     });
