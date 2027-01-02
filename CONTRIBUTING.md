@@ -33,7 +33,7 @@ index combines several — and treats them as signals, not proof:
 
 So if a Blood project is missing from the index, first check the easy
 wins: a root or subdirectory manifest, or `.blood` files, get a repo
-picked up automatically on the next refresh (the `blood` topic helps it
+considered once a scheduled search finds it (the `blood` topic helps it
 be discovered, but evidence is what gets it indexed). If it still doesn't fit — a tool with
 no `.blood` files at all, or a quiet repo the recency sweeps haven't
 reached — open an issue explaining how it connects to Blood, and curated
@@ -43,7 +43,7 @@ looked at.
 
 ## Getting started
 
-Requirements: Node.js 20+ and npm.
+Requirements: Node.js 24 and npm.
 
 ```bash
 git clone https://github.com/k1lgor/blood-repos.git
@@ -53,16 +53,10 @@ npm run dev
 ```
 
 `npm run dev` serves the frontend and the real `/api/repos` handler together
-on http://localhost:5173, exactly like production on Vercel. The first data
-gather can take 15–30 seconds; after that the snapshot is cached.
+on http://localhost:5173, exactly like production on Vercel.
 
-### Optional: GITHUB_TOKEN
-
-Without a token, GitHub repository search allows 10 requests/minute per IP;
-with one, 30/minute (code search stays at 10/minute even with a token).
-Create a fine-grained token with **no repository permissions**
-(public read only) and put it in `.env.local` (gitignored) — see
-`.env.example`. Never commit a token.
+The dashboard reads a published snapshot. See the README for instructions on
+running the publisher locally. Never commit a token.
 
 ## Before you open a pull request
 

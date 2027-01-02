@@ -1,0 +1,47 @@
+name: Publish Blood index
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['api/_lib/**', 'server/publish.ts', '.github/workflows/index.yml']
+
+permissions:
+  contents: write
+concurrency: blood-index
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: node --import tsx --test tests/index.test.mjs
+      - name: Load the last published registry
+        run: |
+          remote=$(git ls-remote --heads origin refs/heads/blood-index)
+          if [ -n "$remote" ]; then
+            git fetch --depth=1 origin refs/heads/blood-index
+            echo "PREVIOUS=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
+            git show FETCH_HEAD:index.json > registry/index.json
+            git show FETCH_HEAD:state.json > registry/state.json
+          fi
+      - run: node --import tsx server/publish.ts
+        env:
+          GITHUB_TOKEN: ${{ secrets.BLOOD_SEARCH_TOKEN || github.token }}
+      - name: Publish snapshot and cursor together
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add registry
+          tree=$(git write-tree --prefix=registry/)
+          parent=()
+          if [ -n "$PREVIOUS" ]; then parent=(-p "$PREVIOUS"); fi
+          commit=$(git commit-tree "$tree" "${parent[@]}" -m 'Update verified Blood repositories')
+          git push origin "$commit:refs/heads/blood-index"

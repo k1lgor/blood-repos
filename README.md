@@ -46,118 +46,69 @@ and topic-only false positives are removed.
 - **Responsive dashboard** — expandable repository details and a dark layout based on
   [blood-lang.org](https://blood-lang.org/). Anton and OpenMono are served locally
   with their OFL licenses in `public/fonts/`.
-- **Server-side data pipeline** — a Vercel serverless function gathers and caches the
-  snapshot (6-hour CDN cache + daily cron refresh), so visitors never burn GitHub API
-  rate limits. The raw snapshot is public JSON at
-  [`/api/repos`](https://bloodrepos.dev/api/repos).
-
-## Tech stack
-
-Vite + React + TypeScript frontend, a Node serverless API (`api/repos.ts`) on Vercel,
-GitHub Search + raw-content APIs as the data source. No database — the gathered snapshot
-is cached in memory per warm instance and at the CDN.
+- **Published index** — GitHub Actions updates the registry every six hours.
+  The dashboard reads [the latest snapshot](https://bloodrepos.dev/api/repos).
+  Refresh checks for a newer publication without launching a search.
 
 ## Architecture
 
-```
-index.html              Vite entry page (SEO meta, Open Graph, JSON-LD, noscript fallback)
-public/                 og.png, favicon/icons, robots.txt, sitemap.xml, web manifest
-src/
-  main.tsx              React root
-  App.tsx               State, data loading, page composition
-  theme.css             Dashboard layout, typography and theme
-  components/           Header, StatStrip, LanguagePills,
-                        Controls, RepoRow, Footer
-  lib/
-    types.ts            Repo / Totals / Snapshot (shared with the API)
-    format.ts           Number/date/size/language-color formatting
-    filtering.ts        Pure filter/sort/search logic
-api/
-  repos.ts              GET /api/repos — cached snapshot, ?refresh=1 forces regather
-  _lib/gather.ts        GitHub discovery + root-manifest verification
-server/dev.ts           Local dev server (Vite middleware + the real API handler)
-vercel.json             Vite framework, function duration, daily cron refresh
-```
+The Vite and React dashboard uses a read-only Node endpoint on Vercel.
+The scheduled job and the dashboard share the TypeScript snapshot format.
 
-### Data flow
-
-1. `GET /api/repos` gathers candidates server-side from GitHub searches:
-   `topic:blood` (stars/forks/updated/newest-180d), `"package.blood" in:readme` and
-   `"workspace.blood" in:readme` (stars/updated), `topic:blood-lang`,
-   `topic:blood-language`, and phrase searches (`"to Blood"` / `"in Blood"`,
-   both `in:description`, paginated by stars, run first) — plus, when
-   `GITHUB_TOKEN` is set, code-search sweeps (`filename:package.blood`,
-   `filename:workspace.blood`, `extension:blood`, most recently indexed first).
-   GitHub caps every search at its first 1,000 results while the
-   `package.blood` pool alone is ~18k files, so manifest sweeps are also
-   partitioned by common subdirectory names (`path:app`, `path:examples`, …),
-   each partition getting its own 1,000-result window; partitions rotate per
-   6-hour slot within a bounded call budget (at most 18 repository searches
-   and 8 code searches per refresh — repository search allows 30/min
-   authenticated, but code search is its own bucket at only 10/min), and
-   previously found Blood-code repos are carried over
-   between rotations.
-2. Candidates are deduplicated by repo id, then verified: **root-only** checks for
-   `package.blood` (HEAD) and `workspace.blood` (GET + workspace-member parsing) via
-   `raw.githubusercontent.com`, and — with a token — a recursive git-tree check for
-   subdirectory manifests and `.blood` files (previous verdicts are reused when a
-   repo hasn't been pushed to since). The manifest badge is root-only on purpose, so
-   it stays meaningful and unambiguous.
-3. Repos are kept on evidence only — a verified root manifest, a subdirectory
-   manifest, or any `.blood` files. The `blood` topic and "in Blood" / "to Blood"
-   phrases are discovery signals only; they surface candidates for the
-   verification in step 2 but never keep a repo on their own, so topic-only
-   false positives are removed. No star minimum: brand-new 0-star projects
-   match too.
-4. The snapshot is cached in memory per warm instance (6h TTL) and at the CDN via
-   `Cache-Control: s-maxage=21600, stale-while-revalidate=86400`. A daily Vercel cron
-   hits `/api/repos?refresh=1`. Forced refreshes are rate-guarded to once per 5 minutes.
-5. The frontend only fetches `/api/repos` — visitors never burn GitHub rate limits.
-
-Partial search failures are tolerated (warnings are returned in the snapshot);
-inconclusive manifest checks keep their previous verdict.
+1. The **Publish Blood index** workflow loads the last published index and search
+   queue from the `blood-index` branch. On the first run it uses the bundled
+   `registry/` seed. The seed contains the 1,033 repos published on January 2,
+   2027 at 14:44 UTC plus `its-ernest/redd`, verified separately against its
+   root manifest and recursive tree.
+2. `api/_lib/gather.ts` runs up to 23 repository and 8 code searches before
+   retries. It checks recent creations and the description phrase "for Blood"
+   on the blood-lang topic. Four searches advance the saved queue of topic,
+   README and phrase queries. Ranges over 1,000 matches split into smaller
+   creation dates. Each page holds up to 100 matches. A single day with over
+   1,000 matches still exceeds GitHub's limit. Search rankings can shift.
+3. Repository IDs deduplicate candidates. New and changed projects are checked
+   for manifests and code. Previously verified unchanged projects reuse their
+   evidence for up to a week between checks. Each run also revisits up to 100
+   projects missing from search results. Metadata failures and inconclusive
+   tree reads preserve previous evidence. Deleted or private repositories and
+   confirmed negatives leave the index. The remaining core quota limits tree
+   and metadata requests, so discovery is progressive and coverage varies.
+4. A failed or incomplete search aborts publication. A successful run commits
+   `index.json` and `state.json` together on the data branch. The workflow never
+   pushes generated updates to main. Check the Actions log for publication errors.
+5. `api/repos.ts` reads the public branch via raw GitHub. Normal responses use
+   a five-minute CDN cache. `?refresh=1` skips that cache, but raw GitHub may
+   briefly lag behind a publish. A failed read returns a warning and the latest
+   warm copy or bundled seed with `no-store`. The seed can be older than the
+   current registry.
 
 ## Local development
 
-```bash
-npm install
-npm run dev        # http://localhost:5173/  (frontend + /api/repos together)
-```
-
-`npm run dev` runs `server/dev.ts` via tsx: Vite in middleware mode for the frontend,
-with `/api/repos` mounted from the exact same handler Vercel runs. No `vercel dev` needed.
-
-Other scripts: `npm run build`, `npm run preview`, `npm run typecheck`.
-
-### Optional: GITHUB_TOKEN
-
-Without a token, GitHub repository search allows 10 requests/minute per IP; with
-one, 30/minute. Code search is a separate, tighter bucket: 10/minute even with a
-token, which is why the sweeps are budgeted to at most 8 calls per refresh.
-The token also enables the code-search sweeps and git-tree verification (code search
-requires authentication); without it those signals are skipped gracefully and the
-only root-manifest evidence can keep a repo (topic/phrase candidates without
-a root manifest drop, since subdirectory/`.blood` evidence needs the token).
-Create a fine-grained token with **no repository permissions** (public read only) and set:
+Use Node.js 24 and npm.
 
 ```bash
-# .env.local (gitignored) for local dev, or Vercel project env vars in production
-GITHUB_TOKEN=github_pat_...
+npm ci
+npm run dev
+npm run typecheck
+node --import tsx --test tests/index.test.mjs
+npm run build
 ```
 
-See `.env.example`. The token is only used server-side in `api/_lib/gather.ts`.
+Open http://localhost:5173. No GitHub token is needed to serve the dashboard.
+To exercise discovery separately, set a public-read-only token in the shell as
+`GITHUB_TOKEN` and run `node --import tsx server/publish.ts` in a disposable
+checkout. This replaces the two local registry files on success.
 
-## Deploying to Vercel
+## Deployment
 
-1. Import this repo in Vercel (framework preset: Vite — `vercel.json` already declares it).
-2. Optionally add the `GITHUB_TOKEN` environment variable.
-3. Deploy. `api/repos.ts` becomes a Node serverless function (60s max duration);
-   the daily cron in `vercel.json` (`0 6 * * *` UTC) refreshes the snapshot.
-   Cron jobs on the Hobby plan run once per day, which matches this schedule.
-
-Note: the in-memory cache is per warm instance — cold starts regather (paced searches
-plus manifest checks, roughly 15–30s without a token). CDN caching means most visitors
-never wait for that.
+Deploy main to Vercel with the Vite preset. No Vercel cron or storage service
+is needed. Enable GitHub Actions and allow the workflow to write the
+`blood-index` branch. The workflow runs on relevant changes to main, every
+six hours, or manually on main. It defaults to the Actions token. If code
+search is unavailable or the core quota is too low, configure an Actions
+secret named `BLOOD_SEARCH_TOKEN` with public read access only.
+Check the first successful publication and compare its timestamp with
+`/api/repos?refresh=1`.
 
 ## How a repository ends up in the index
 
