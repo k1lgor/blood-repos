@@ -1,0 +1,7 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "blood-index": false
+    }
+  }
+}
