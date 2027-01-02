@@ -46,6 +46,6 @@ export interface Snapshot {
   repos: Repo[];
   totals: Totals;
   asOf: string;
-  /** Non-fatal problems during the last gather (e.g. one search rate-limited). */
+  /** A saved snapshot was served because the registry could not be read. */
   warnings?: string[];
 }

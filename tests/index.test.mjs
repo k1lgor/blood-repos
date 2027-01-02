@@ -20,6 +20,7 @@ test("split oversized windows without gaps and never request page 11", () => {
 });
 
 test("serve a verified fallback and keep the latest publication on failure", async (t) => {
+  t.mock.method(console, "error", () => {});
   let response = new Response(null, { status: 404 });
   const fetch = t.mock.method(globalThis, "fetch", async () => response);
   async function read(url = "/api/repos") {

@@ -523,7 +523,7 @@ export async function gather(
     }
   };
 
-  const searches = [...phraseSearchPlan(), ...searchQueries(now)];
+  const searches: SearchQuery[] = [...phraseSearchPlan(), ...searchQueries(now)];
   const discovery = runPool(searches, 4, async (query) => {
     const pages = query.maxPages ?? 1;
     for (let page = 1; page <= pages; page++) {

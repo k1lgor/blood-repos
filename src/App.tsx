@@ -136,8 +136,8 @@ export default function App() {
             </div>
           ) : !snapshot ? (
             <div className="empty">
-              <h2>Gathering…</h2>
-              <p>Searching GitHub and verifying root manifests. First load can take a bit.</p>
+              <h2>Loading repositories…</h2>
+              <p>Fetching the latest published index.</p>
             </div>
           ) : view.length === 0 ? (
             <div className="empty">

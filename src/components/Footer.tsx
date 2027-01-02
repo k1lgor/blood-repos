@@ -18,7 +18,7 @@ export default function Footer({ totals }: { totals: Totals }) {
         verification, “for Blood” on the blood-lang topic, plus code-search sweeps for{" "}
         <code>package.blood</code> / <code>workspace.blood</code> manifests and{" "}
         <code>.blood</code> files anywhere in a repo, partitioned by common
-        subdirectory names and rotating per refresh (GitHub caps search at 1,000
+        subdirectory names and rotating on each scheduled run (GitHub caps search at 1,000
         results per query, so no single sweep is a full census). Results are merged
         and deduplicated — a
         gathered set, not every repo that exists.
